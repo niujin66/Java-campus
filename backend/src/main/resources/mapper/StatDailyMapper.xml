@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.StatDailyMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.StatDaily">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="stat_date" property="statDate" jdbcType="DATE"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="item_count" property="itemCount" jdbcType="INTEGER"/>
+        <result column="completed_order_count" property="completedOrderCount" jdbcType="INTEGER"/>
+        <result column="donation_count" property="donationCount" jdbcType="INTEGER"/>
+        <result column="breach_count" property="breachCount" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, stat_date, campus, item_count, completed_order_count, donation_count, breach_count, create_time, update_time
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `stat_daily`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.StatDaily" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `stat_daily` (stat_date, campus, item_count, completed_order_count, donation_count, breach_count)
+        VALUES (#{statDate}, #{campus}, #{itemCount}, #{completedOrderCount}, #{donationCount}, #{breachCount})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.StatDaily">
+        UPDATE `stat_daily`
+        <set>
+            <if test="statDate != null">stat_date = #{statDate},</if>
+            <if test="campus != null">campus = #{campus},</if>
+            <if test="itemCount != null">item_count = #{itemCount},</if>
+            <if test="completedOrderCount != null">completed_order_count = #{completedOrderCount},</if>
+            <if test="donationCount != null">donation_count = #{donationCount},</if>
+            <if test="breachCount != null">breach_count = #{breachCount},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

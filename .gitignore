@@ -1,0 +1,27 @@
+# 后端构建与运行产物
+backend/target/
+backend/*.log
+
+# 前端依赖与构建产物
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# 环境与密钥配置
+.env
+.env.*
+!.env.example
+backend/src/main/resources/application-dev.yml
+backend/src/main/resources/application-local.yml
+
+# 运行期持久文件目录
+upload/
+certificate/
+logs/
+
+# IDE 与系统文件
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

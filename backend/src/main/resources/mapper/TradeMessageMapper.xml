@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.TradeMessageMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.TradeMessage">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="thread_id" property="threadId" jdbcType="INTEGER"/>
+        <result column="sender_id" property="senderId" jdbcType="BIGINT"/>
+        <result column="request_key" property="requestKey" jdbcType="VARCHAR"/>
+        <result column="kind" property="kind" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="VARCHAR"/>
+        <result column="quote_version" property="quoteVersion" jdbcType="INTEGER"/>
+        <result column="settlement" property="settlement" jdbcType="VARCHAR"/>
+        <result column="deal_price" property="dealPrice" jdbcType="DECIMAL"/>
+        <result column="offer_item_id" property="offerItemId" jdbcType="BIGINT"/>
+        <result column="service_terms" property="serviceTerms" jdbcType="VARCHAR"/>
+        <result column="service_due" property="serviceDue" jdbcType="TIMESTAMP"/>
+        <result column="service_delivery" property="serviceDelivery" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, thread_id, sender_id, request_key, kind, content, quote_version, settlement, deal_price, offer_item_id, service_terms, service_due, service_delivery, create_time
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `trade_message`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.TradeMessage" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `trade_message` (thread_id, sender_id, request_key, kind, content, quote_version, settlement, deal_price, offer_item_id, service_terms, service_due, service_delivery)
+        VALUES (#{threadId}, #{senderId}, #{requestKey}, #{kind}, #{content}, #{quoteVersion}, #{settlement}, #{dealPrice}, #{offerItemId}, #{serviceTerms}, #{serviceDue}, #{serviceDelivery})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.TradeMessage">
+        UPDATE `trade_message`
+        <set>
+            <if test="threadId != null">thread_id = #{threadId},</if>
+            <if test="senderId != null">sender_id = #{senderId},</if>
+            <if test="requestKey != null">request_key = #{requestKey},</if>
+            <if test="kind != null">kind = #{kind},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="quoteVersion != null">quote_version = #{quoteVersion},</if>
+            <if test="settlement != null">settlement = #{settlement},</if>
+            <if test="dealPrice != null">deal_price = #{dealPrice},</if>
+            <if test="offerItemId != null">offer_item_id = #{offerItemId},</if>
+            <if test="serviceTerms != null">service_terms = #{serviceTerms},</if>
+            <if test="serviceDue != null">service_due = #{serviceDue},</if>
+            <if test="serviceDelivery != null">service_delivery = #{serviceDelivery},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

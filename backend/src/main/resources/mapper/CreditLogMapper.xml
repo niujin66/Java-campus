@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.CreditLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.CreditLog">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="change_value" property="changeValue" jdbcType="INTEGER"/>
+        <result column="reason_type" property="reasonType" jdbcType="VARCHAR"/>
+        <result column="ref_id" property="refId" jdbcType="BIGINT"/>
+        <result column="remark" property="remark" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="event_key" property="eventKey" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, change_value, reason_type, ref_id, remark, create_time, event_key
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `credit_log`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.CreditLog" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `credit_log` (user_id, change_value, reason_type, ref_id, remark, event_key)
+        VALUES (#{userId}, #{changeValue}, #{reasonType}, #{refId}, #{remark}, #{eventKey})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.CreditLog">
+        UPDATE `credit_log`
+        <set>
+            <if test="userId != null">user_id = #{userId},</if>
+            <if test="changeValue != null">change_value = #{changeValue},</if>
+            <if test="reasonType != null">reason_type = #{reasonType},</if>
+            <if test="refId != null">ref_id = #{refId},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="eventKey != null">event_key = #{eventKey},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

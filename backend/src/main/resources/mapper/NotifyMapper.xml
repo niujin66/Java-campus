@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.NotifyMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.Notify">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="VARCHAR"/>
+        <result column="notify_type" property="notifyType" jdbcType="VARCHAR"/>
+        <result column="is_read" property="isRead" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="ref_id" property="refId" jdbcType="BIGINT"/>
+        <result column="sender_id" property="senderId" jdbcType="BIGINT"/>
+        <result column="decision" property="decision" jdbcType="VARCHAR"/>
+        <result column="request_key" property="requestKey" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, title, content, notify_type, is_read, create_time, ref_id, sender_id, decision, request_key
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `notify`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.Notify" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `notify` (user_id, title, content, notify_type, is_read, ref_id, sender_id, decision, request_key)
+        VALUES (#{userId}, #{title}, #{content}, #{notifyType}, #{isRead}, #{refId}, #{senderId}, #{decision}, #{requestKey})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.Notify">
+        UPDATE `notify`
+        <set>
+            <if test="userId != null">user_id = #{userId},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="notifyType != null">notify_type = #{notifyType},</if>
+            <if test="isRead != null">is_read = #{isRead},</if>
+            <if test="refId != null">ref_id = #{refId},</if>
+            <if test="senderId != null">sender_id = #{senderId},</if>
+            <if test="decision != null">decision = #{decision},</if>
+            <if test="requestKey != null">request_key = #{requestKey},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

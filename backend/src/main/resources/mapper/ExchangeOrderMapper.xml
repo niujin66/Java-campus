@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ExchangeOrderMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.ExchangeOrder">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="order_no" property="orderNo" jdbcType="VARCHAR"/>
+        <result column="item_id" property="itemId" jdbcType="BIGINT"/>
+        <result column="from_user_id" property="fromUserId" jdbcType="BIGINT"/>
+        <result column="to_user_id" property="toUserId" jdbcType="BIGINT"/>
+        <result column="trade_mode" property="tradeMode" jdbcType="VARCHAR"/>
+        <result column="offer_item_id" property="offerItemId" jdbcType="BIGINT"/>
+        <result column="order_status" property="orderStatus" jdbcType="INTEGER"/>
+        <result column="appoint_time" property="appointTime" jdbcType="TIMESTAMP"/>
+        <result column="appoint_place" property="appointPlace" jdbcType="VARCHAR"/>
+        <result column="verify_code" property="verifyCode" jdbcType="VARCHAR"/>
+        <result column="finish_time" property="finishTime" jdbcType="TIMESTAMP"/>
+        <result column="close_reason" property="closeReason" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="deal_price" property="dealPrice" jdbcType="DECIMAL"/>
+        <result column="settlement" property="settlement" jdbcType="VARCHAR"/>
+        <result column="quote_message_id" property="quoteMessageId" jdbcType="BIGINT"/>
+        <result column="service_provider_id" property="serviceProviderId" jdbcType="BIGINT"/>
+        <result column="service_terms" property="serviceTerms" jdbcType="VARCHAR"/>
+        <result column="service_due" property="serviceDue" jdbcType="TIMESTAMP"/>
+        <result column="service_delivery" property="serviceDelivery" jdbcType="VARCHAR"/>
+        <result column="service_progress" property="serviceProgress" jdbcType="INTEGER"/>
+        <result column="appoint_version" property="appointVersion" jdbcType="INTEGER"/>
+        <result column="verify_expires_at" property="verifyExpiresAt" jdbcType="TIMESTAMP"/>
+        <result column="request_key" property="requestKey" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_no, item_id, from_user_id, to_user_id, trade_mode, offer_item_id, order_status, appoint_time, appoint_place, verify_code, finish_time, close_reason, create_time, deal_price, settlement, quote_message_id, service_provider_id, service_terms, service_due, service_delivery, service_progress, appoint_version, verify_expires_at, request_key
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.ExchangeOrder" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `exchange_order` (order_no, item_id, from_user_id, to_user_id, trade_mode, offer_item_id, order_status, appoint_time, appoint_place, verify_code, finish_time, close_reason, deal_price, settlement, quote_message_id, service_provider_id, service_terms, service_due, service_delivery, service_progress, appoint_version, verify_expires_at, request_key)
+        VALUES (#{orderNo}, #{itemId}, #{fromUserId}, #{toUserId}, #{tradeMode}, #{offerItemId}, #{orderStatus}, #{appointTime}, #{appointPlace}, #{verifyCode}, #{finishTime}, #{closeReason}, #{dealPrice}, #{settlement}, #{quoteMessageId}, #{serviceProviderId}, #{serviceTerms}, #{serviceDue}, #{serviceDelivery}, #{serviceProgress}, #{appointVersion}, #{verifyExpiresAt}, #{requestKey})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.ExchangeOrder">
+        UPDATE `exchange_order`
+        <set>
+            <if test="orderNo != null">order_no = #{orderNo},</if>
+            <if test="itemId != null">item_id = #{itemId},</if>
+            <if test="fromUserId != null">from_user_id = #{fromUserId},</if>
+            <if test="toUserId != null">to_user_id = #{toUserId},</if>
+            <if test="tradeMode != null">trade_mode = #{tradeMode},</if>
+            <if test="offerItemId != null">offer_item_id = #{offerItemId},</if>
+            <if test="orderStatus != null">order_status = #{orderStatus},</if>
+            <if test="appointTime != null">appoint_time = #{appointTime},</if>
+            <if test="appointPlace != null">appoint_place = #{appointPlace},</if>
+            <if test="verifyCode != null">verify_code = #{verifyCode},</if>
+            <if test="finishTime != null">finish_time = #{finishTime},</if>
+            <if test="closeReason != null">close_reason = #{closeReason},</if>
+            <if test="dealPrice != null">deal_price = #{dealPrice},</if>
+            <if test="settlement != null">settlement = #{settlement},</if>
+            <if test="quoteMessageId != null">quote_message_id = #{quoteMessageId},</if>
+            <if test="serviceProviderId != null">service_provider_id = #{serviceProviderId},</if>
+            <if test="serviceTerms != null">service_terms = #{serviceTerms},</if>
+            <if test="serviceDue != null">service_due = #{serviceDue},</if>
+            <if test="serviceDelivery != null">service_delivery = #{serviceDelivery},</if>
+            <if test="serviceProgress != null">service_progress = #{serviceProgress},</if>
+            <if test="appointVersion != null">appoint_version = #{appointVersion},</if>
+            <if test="verifyExpiresAt != null">verify_expires_at = #{verifyExpiresAt},</if>
+            <if test="requestKey != null">request_key = #{requestKey},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

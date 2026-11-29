@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ReportMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.Report">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="item_id" property="itemId" jdbcType="BIGINT"/>
+        <result column="reporter_id" property="reporterId" jdbcType="BIGINT"/>
+        <result column="report_type" property="reportType" jdbcType="VARCHAR"/>
+        <result column="report_content" property="reportContent" jdbcType="VARCHAR"/>
+        <result column="handle_status" property="handleStatus" jdbcType="INTEGER"/>
+        <result column="handle_user" property="handleUser" jdbcType="VARCHAR"/>
+        <result column="handle_time" property="handleTime" jdbcType="TIMESTAMP"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="ref_id" property="refId" jdbcType="BIGINT"/>
+        <result column="handle_remark" property="handleRemark" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, item_id, reporter_id, report_type, report_content, handle_status, handle_user, handle_time, create_time, ref_id, handle_remark
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `report`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.Report" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `report` (item_id, reporter_id, report_type, report_content, handle_status, handle_user, handle_time, ref_id, handle_remark)
+        VALUES (#{itemId}, #{reporterId}, #{reportType}, #{reportContent}, #{handleStatus}, #{handleUser}, #{handleTime}, #{refId}, #{handleRemark})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.Report">
+        UPDATE `report`
+        <set>
+            <if test="itemId != null">item_id = #{itemId},</if>
+            <if test="reporterId != null">reporter_id = #{reporterId},</if>
+            <if test="reportType != null">report_type = #{reportType},</if>
+            <if test="reportContent != null">report_content = #{reportContent},</if>
+            <if test="handleStatus != null">handle_status = #{handleStatus},</if>
+            <if test="handleUser != null">handle_user = #{handleUser},</if>
+            <if test="handleTime != null">handle_time = #{handleTime},</if>
+            <if test="refId != null">ref_id = #{refId},</if>
+            <if test="handleRemark != null">handle_remark = #{handleRemark},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.UserMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.User">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="username" property="username" jdbcType="VARCHAR"/>
+        <result column="password" property="password" jdbcType="VARCHAR"/>
+        <result column="real_name" property="realName" jdbcType="VARCHAR"/>
+        <result column="role" property="role" jdbcType="VARCHAR"/>
+        <result column="student_no" property="studentNo" jdbcType="VARCHAR"/>
+        <result column="college" property="college" jdbcType="VARCHAR"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="credit_score" property="creditScore" jdbcType="INTEGER"/>
+        <result column="auth_status" property="authStatus" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="contact" property="contact" jdbcType="VARCHAR"/>
+        <result column="campus_email" property="campusEmail" jdbcType="VARCHAR"/>
+        <result column="auth_pending" property="authPending" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, username, password, real_name, role, student_no, college, campus, credit_score, auth_status, status, create_time, update_time, contact, campus_email, auth_pending
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `user`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.User" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `user` (username, password, real_name, role, student_no, college, campus, credit_score, auth_status, status, contact, campus_email, auth_pending)
+        VALUES (#{username}, #{password}, #{realName}, #{role}, #{studentNo}, #{college}, #{campus}, #{creditScore}, #{authStatus}, #{status}, #{contact}, #{campusEmail}, #{authPending})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.User">
+        UPDATE `user`
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="password != null">password = #{password},</if>
+            <if test="realName != null">real_name = #{realName},</if>
+            <if test="role != null">role = #{role},</if>
+            <if test="studentNo != null">student_no = #{studentNo},</if>
+            <if test="college != null">college = #{college},</if>
+            <if test="campus != null">campus = #{campus},</if>
+            <if test="creditScore != null">credit_score = #{creditScore},</if>
+            <if test="authStatus != null">auth_status = #{authStatus},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="contact != null">contact = #{contact},</if>
+            <if test="campusEmail != null">campus_email = #{campusEmail},</if>
+            <if test="authPending != null">auth_pending = #{authPending},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

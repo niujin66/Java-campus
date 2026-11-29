@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ReviewMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.Review">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="order_id" property="orderId" jdbcType="BIGINT"/>
+        <result column="from_user_id" property="fromUserId" jdbcType="BIGINT"/>
+        <result column="to_user_id" property="toUserId" jdbcType="BIGINT"/>
+        <result column="score" property="score" jdbcType="INTEGER"/>
+        <result column="content" property="content" jdbcType="VARCHAR"/>
+        <result column="tags" property="tags" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_id, from_user_id, to_user_id, score, content, tags, create_time
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `review`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.Review" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `review` (order_id, from_user_id, to_user_id, score, content, tags)
+        VALUES (#{orderId}, #{fromUserId}, #{toUserId}, #{score}, #{content}, #{tags})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.Review">
+        UPDATE `review`
+        <set>
+            <if test="orderId != null">order_id = #{orderId},</if>
+            <if test="fromUserId != null">from_user_id = #{fromUserId},</if>
+            <if test="toUserId != null">to_user_id = #{toUserId},</if>
+            <if test="score != null">score = #{score},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="tags != null">tags = #{tags},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

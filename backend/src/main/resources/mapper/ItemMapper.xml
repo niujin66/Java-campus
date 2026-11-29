@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ItemMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.Item">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="owner_id" property="ownerId" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="category_id" property="categoryId" jdbcType="BIGINT"/>
+        <result column="condition_level" property="conditionLevel" jdbcType="VARCHAR"/>
+        <result column="trade_mode" property="tradeMode" jdbcType="VARCHAR"/>
+        <result column="expect_item" property="expectItem" jdbcType="VARCHAR"/>
+        <result column="price" property="price" jdbcType="DECIMAL"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="trade_place" property="tradePlace" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="cover_url" property="coverUrl" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
+        <result column="is_deleted" property="isDeleted" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="listing_kind" property="listingKind" jdbcType="VARCHAR"/>
+        <result column="urgent_until" property="urgentUntil" jdbcType="TIMESTAMP"/>
+        <result column="batch_key" property="batchKey" jdbcType="VARCHAR"/>
+        <result column="batch_pos" property="batchPos" jdbcType="INTEGER"/>
+        <result column="pickup_from" property="pickupFrom" jdbcType="TIMESTAMP"/>
+        <result column="pickup_until" property="pickupUntil" jdbcType="TIMESTAMP"/>
+        <result column="allow_skill" property="allowSkill" jdbcType="INTEGER"/>
+        <result column="lock_kind" property="lockKind" jdbcType="VARCHAR"/>
+        <result column="lock_ref_id" property="lockRefId" jdbcType="BIGINT"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, owner_id, title, category_id, condition_level, trade_mode, expect_item, price, campus, trade_place, description, cover_url, status, view_count, is_deleted, create_time, update_time, listing_kind, urgent_until, batch_key, batch_pos, pickup_from, pickup_until, allow_skill, lock_kind, lock_ref_id
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `item`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.Item" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `item` (owner_id, title, category_id, condition_level, trade_mode, expect_item, price, campus, trade_place, description, cover_url, status, view_count, is_deleted, listing_kind, urgent_until, batch_key, batch_pos, pickup_from, pickup_until, allow_skill, lock_kind, lock_ref_id)
+        VALUES (#{ownerId}, #{title}, #{categoryId}, #{conditionLevel}, #{tradeMode}, #{expectItem}, #{price}, #{campus}, #{tradePlace}, #{description}, #{coverUrl}, #{status}, #{viewCount}, #{isDeleted}, #{listingKind}, #{urgentUntil}, #{batchKey}, #{batchPos}, #{pickupFrom}, #{pickupUntil}, #{allowSkill}, #{lockKind}, #{lockRefId})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.Item">
+        UPDATE `item`
+        <set>
+            <if test="ownerId != null">owner_id = #{ownerId},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="categoryId != null">category_id = #{categoryId},</if>
+            <if test="conditionLevel != null">condition_level = #{conditionLevel},</if>
+            <if test="tradeMode != null">trade_mode = #{tradeMode},</if>
+            <if test="expectItem != null">expect_item = #{expectItem},</if>
+            <if test="price != null">price = #{price},</if>
+            <if test="campus != null">campus = #{campus},</if>
+            <if test="tradePlace != null">trade_place = #{tradePlace},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="coverUrl != null">cover_url = #{coverUrl},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="viewCount != null">view_count = #{viewCount},</if>
+            <if test="isDeleted != null">is_deleted = #{isDeleted},</if>
+            <if test="listingKind != null">listing_kind = #{listingKind},</if>
+            <if test="urgentUntil != null">urgent_until = #{urgentUntil},</if>
+            <if test="batchKey != null">batch_key = #{batchKey},</if>
+            <if test="batchPos != null">batch_pos = #{batchPos},</if>
+            <if test="pickupFrom != null">pickup_from = #{pickupFrom},</if>
+            <if test="pickupUntil != null">pickup_until = #{pickupUntil},</if>
+            <if test="allowSkill != null">allow_skill = #{allowSkill},</if>
+            <if test="lockKind != null">lock_kind = #{lockKind},</if>
+            <if test="lockRefId != null">lock_ref_id = #{lockRefId},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

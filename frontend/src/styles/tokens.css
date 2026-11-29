@@ -1,0 +1,64 @@
+/* Campus Loop · Claude 暖调编辑风 Design System V3.0 */
+:root {
+  /* 背景与表面 */
+  --bg-canvas: #FAF8F3;
+  --bg-subtle: #F4F2EC;
+  --bg-muted: #ECE8DF;
+  --bg-card: #FFFFFF;
+  --bg-dark: #191817;
+
+  /* 文字色阶 */
+  --ink-primary: #1A1918;
+  --ink-secondary: #4D4B46;
+  --ink-muted: #868278;
+  --ink-faint: #ABA79E;
+
+  /* 边框 */
+  --border: #E6E0D4;
+  --border-strong: #D3CCBD;
+
+  /* 品牌点缀（Claude Terracotta 赤陶橙） */
+  --brand: #C96442;
+  --brand-hover: #B25435;
+  --brand-soft: #FBF0EC;
+  --brand-border: #EFD2C7;
+
+  /* 语义色（低饱和出版物调色） */
+  --green: #2D6A56;
+  --green-soft: #ECF4F0;
+  --green-border: #C9E1D6;
+
+  --blue: #3B668E;
+  --blue-soft: #EEF3F8;
+  --blue-border: #CBDCEB;
+
+  --purple: #6E5590;
+  --purple-soft: #F3EFF8;
+  --purple-border: #DCD2EA;
+
+  --amber: #B5711A;
+  --amber-soft: #FCF4E7;
+  --amber-border: #F0DCB8;
+
+  --red: #B84238;
+  --red-soft: #FBEFEB;
+  --red-border: #EDCCC8;
+
+  /* V3.0 暖调层级阴影与内高光 */
+  --shadow-xs: 0 1px 0 rgba(255, 255, 255, 0.75) inset, 0 1px 2px rgba(60, 45, 30, 0.05);
+  --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 1px 2px rgba(60, 45, 30, 0.05), 0 2px 6px -2px rgba(60, 45, 30, 0.06);
+  --shadow-md: 0 1px 0 rgba(255, 255, 255, 0.90) inset, 0 1px 2px rgba(60, 45, 30, 0.04), 0 6px 16px -6px rgba(60, 45, 30, 0.10), 0 18px 36px -18px rgba(60, 45, 30, 0.10);
+  --shadow-lg: 0 2px 4px rgba(60, 45, 30, 0.04), 0 12px 28px -8px rgba(60, 45, 30, 0.14), 0 32px 64px -24px rgba(60, 45, 30, 0.16);
+
+  /* 字体 */
+  --font-serif: "Noto Serif SC", Georgia, "STSong", serif;
+  --font-sans: "Noto Sans SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --font-mono: Consolas, "SF Mono", monospace;
+
+  /* 圆角与尺寸 */
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --content-max-width: 1240px;
+}

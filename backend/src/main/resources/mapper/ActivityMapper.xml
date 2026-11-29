@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ActivityMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.Activity">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="owner_id" property="ownerId" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="start_time" property="startTime" jdbcType="TIMESTAMP"/>
+        <result column="end_time" property="endTime" jdbcType="TIMESTAMP"/>
+        <result column="capacity" property="capacity" jdbcType="INTEGER"/>
+        <result column="joined_count" property="joinedCount" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, owner_id, title, description, campus, start_time, end_time, capacity, joined_count, status, create_time, update_time
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `activity`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.Activity" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `activity` (owner_id, title, description, campus, start_time, end_time, capacity, joined_count, status)
+        VALUES (#{ownerId}, #{title}, #{description}, #{campus}, #{startTime}, #{endTime}, #{capacity}, #{joinedCount}, #{status})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.Activity">
+        UPDATE `activity`
+        <set>
+            <if test="ownerId != null">owner_id = #{ownerId},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="campus != null">campus = #{campus},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="capacity != null">capacity = #{capacity},</if>
+            <if test="joinedCount != null">joined_count = #{joinedCount},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.DonationMapper">
+
+    <resultMap id="BaseResultMap" type="com.csu.loop.entity.Donation">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="item_id" property="itemId" jdbcType="BIGINT"/>
+        <result column="donor_id" property="donorId" jdbcType="BIGINT"/>
+        <result column="club_id" property="clubId" jdbcType="BIGINT"/>
+        <result column="audit_status" property="auditStatus" jdbcType="INTEGER"/>
+        <result column="audit_user" property="auditUser" jdbcType="VARCHAR"/>
+        <result column="audit_time" property="auditTime" jdbcType="TIMESTAMP"/>
+        <result column="audit_remark" property="auditRemark" jdbcType="VARCHAR"/>
+        <result column="certificate_no" property="certificateNo" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="received_qty" property="receivedQty" jdbcType="INTEGER"/>
+        <result column="distributed_qty" property="distributedQty" jdbcType="INTEGER"/>
+        <result column="distributed_at" property="distributedAt" jdbcType="TIMESTAMP"/>
+        <result column="verify_token" property="verifyToken" jdbcType="VARCHAR"/>
+        <result column="declared_qty" property="declaredQty" jdbcType="INTEGER"/>
+        <result column="distribution_log" property="distributionLog" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, item_id, donor_id, club_id, audit_status, audit_user, audit_time, audit_remark, certificate_no, create_time, received_qty, distributed_qty, distributed_at, verify_token, declared_qty, distribution_log
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `donation`
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.csu.loop.entity.Donation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO `donation` (item_id, donor_id, club_id, audit_status, audit_user, audit_time, audit_remark, certificate_no, received_qty, distributed_qty, distributed_at, verify_token, declared_qty, distribution_log)
+        VALUES (#{itemId}, #{donorId}, #{clubId}, #{auditStatus}, #{auditUser}, #{auditTime}, #{auditRemark}, #{certificateNo}, #{receivedQty}, #{distributedQty}, #{distributedAt}, #{verifyToken}, #{declaredQty}, #{distributionLog})
+    </insert>
+
+    <update id="updateById" parameterType="com.csu.loop.entity.Donation">
+        UPDATE `donation`
+        <set>
+            <if test="itemId != null">item_id = #{itemId},</if>
+            <if test="donorId != null">donor_id = #{donorId},</if>
+            <if test="clubId != null">club_id = #{clubId},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="auditUser != null">audit_user = #{auditUser},</if>
+            <if test="auditTime != null">audit_time = #{auditTime},</if>
+            <if test="auditRemark != null">audit_remark = #{auditRemark},</if>
+            <if test="certificateNo != null">certificate_no = #{certificateNo},</if>
+            <if test="receivedQty != null">received_qty = #{receivedQty},</if>
+            <if test="distributedQty != null">distributed_qty = #{distributedQty},</if>
+            <if test="distributedAt != null">distributed_at = #{distributedAt},</if>
+            <if test="verifyToken != null">verify_token = #{verifyToken},</if>
+            <if test="declaredQty != null">declared_qty = #{declaredQty},</if>
+            <if test="distributionLog != null">distribution_log = #{distributionLog},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>
