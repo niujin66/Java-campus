@@ -40,6 +40,15 @@ export function registerHttpHandlers(handlers: {
   onToastError = handlers.onToastError ?? null
 }
 
+function reportApiError(code: number, message: string, url?: string) {
+  const sessionEnded = code === 1002 || (code === 1005 && url !== '/login')
+  if (sessionEnded && onAuthExpired) {
+    onAuthExpired(code, message)
+  } else {
+    onToastError?.(code, message)
+  }
+}
+
 export const http = axios.create({
   baseURL: '/api',
   timeout: 15000,
@@ -63,11 +72,7 @@ http.interceptors.response.use(
     }
     const payload = resp.data as ApiResult | undefined
     if (payload && typeof payload.code === 'number' && payload.code !== 0) {
-      if (payload.code === 1002 && onAuthExpired) {
-        onAuthExpired(payload.code, payload.msg)
-      } else if (onToastError) {
-        onToastError(payload.code, payload.msg)
-      }
+      reportApiError(payload.code, payload.msg, resp.config.url)
       return Promise.reject(new ApiError(payload.code, payload.msg, resp.status))
     }
     return resp
@@ -77,11 +82,7 @@ http.interceptors.response.use(
     const payload = err?.response?.data as ApiResult | undefined
     const code = payload?.code ?? (status === 401 ? 1002 : status === 403 ? 1003 : 3001)
     const msg = payload?.msg ?? err?.message ?? '网络或系统繁忙，请稍后重试'
-    if (code === 1002 && onAuthExpired) {
-      onAuthExpired(code, msg)
-    } else if (onToastError) {
-      onToastError(code, msg)
-    }
+    reportApiError(code, msg, err?.config?.url)
     return Promise.reject(new ApiError(code, msg, status))
   },
 )
