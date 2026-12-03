@@ -3,6 +3,8 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { createCampusRouter, resolveLoginTarget } from '../src/router'
 import { useAuthStore, type UserRole } from '../src/stores/auth'
+import * as authApi from '../src/api/auth'
+import { deferred } from './deferred'
 
 function makeRouter(role?: UserRole, authStatus = 0) {
   const pinia = createPinia()
@@ -20,6 +22,55 @@ function makeRouter(role?: UserRole, authStatus = 0) {
 beforeEach(() => vi.restoreAllMocks())
 
 describe('session-based route access', () => {
+  it('opens the login form while the initial session check is pending', async () => {
+    const { router, auth } = makeRouter()
+    const pending = deferred()
+    vi.mocked(auth.restoreSession).mockReturnValue(pending.promise)
+    const navigation = router.push('/login')
+    try {
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
+      expect(auth.restoreSession).toHaveBeenCalled()
+    } finally {
+      pending.resolve()
+      await navigation
+    }
+  })
+
+  it('waits for an unknown identity before entering a protected page', async () => {
+    const { router, auth } = makeRouter()
+    const pending = deferred()
+    vi.mocked(auth.restoreSession).mockReturnValue(pending.promise)
+    const navigation = router.push('/profile')
+    await vi.waitFor(() => expect(auth.restoreSession).toHaveBeenCalled())
+    expect(router.currentRoute.value.name).toBeUndefined()
+    pending.resolve()
+    await navigation
+    expect(router.currentRoute.value.fullPath).toBe('/login?redirect=/profile')
+  })
+
+  it('enters the admin workspace after login even if the previous check is still pending', async () => {
+    const pinia = createPinia()
+    const auth = useAuthStore(pinia)
+    const router = createCampusRouter(pinia, createMemoryHistory())
+    const admin: authApi.AuthSession = {
+      userId: 7, userName: 'admin', realName: null, role: 'admin', campus: null,
+      creditScore: null, authStatus: null, csrfToken: 'new-session', redirect: '/admin/stats',
+    }
+    const pending = deferred<authApi.AuthSession>()
+    vi.spyOn(authApi, 'getSession').mockReturnValue(pending.promise)
+    vi.spyOn(authApi, 'login').mockResolvedValue(admin)
+    const restore = auth.restoreSession()
+    const target = await auth.signIn({ username: 'admin', password: 'test' })
+    const navigation = router.push(target)
+    try {
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('admin-stats'))
+    } finally {
+      pending.resolve({ ...admin, userId: 1, role: 'student', csrfToken: 'old-session' })
+      await Promise.all([restore, navigation])
+    }
+    expect(auth.user?.role).toBe('admin')
+  })
+
   it('preserves a protected local path for login and keeps public browsing available', async () => {
     const { router } = makeRouter()
     await router.push('/items/book')

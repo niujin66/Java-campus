@@ -31,6 +31,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setSession(info: SessionUserInfo, csrf?: string) {
     revision++
+    check = null
     checked = true
     user.value = info
     if (csrf) {
@@ -40,6 +41,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearSession() {
     revision++
+    check = null
     checked = true
     user.value = null
     setCsrfToken('')
@@ -53,7 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (check) return check
     if (checked && !force) return Promise.resolve()
     const before = revision
-    check = getSession().then(profile => {
+    const pending = getSession().then(profile => {
       if (before === revision) useSession(profile)
     }).catch(error => {
       if (before === revision && error instanceof ApiError && [1002, 1005].includes(error.code)) {
@@ -61,8 +63,11 @@ export const useAuthStore = defineStore('auth', () => {
       } else if (force && before === revision) {
         throw error
       }
-    }).finally(() => { check = null })
-    return check
+    }).finally(() => {
+      if (check === pending) check = null
+    })
+    check = pending
+    return pending
   }
 
   async function signIn(input: LoginInput) {

@@ -19,9 +19,14 @@ export class ApiError extends Error {
 }
 
 let csrfToken = ''
+let sessionVersion = 0
+const requestVersions = new WeakMap<AxiosRequestConfig, number>()
 
 export function setCsrfToken(token: string) {
-  csrfToken = token || ''
+  if (token !== csrfToken) {
+    csrfToken = token
+    sessionVersion++
+  }
 }
 
 export function getCsrfToken(): string {
@@ -56,6 +61,7 @@ export const http = axios.create({
 })
 
 http.interceptors.request.use((config) => {
+  requestVersions.set(config, sessionVersion)
   const method = (config.method || 'get').toUpperCase()
   if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method) && csrfToken) {
     config.headers = config.headers || {}
@@ -66,13 +72,14 @@ http.interceptors.request.use((config) => {
 
 http.interceptors.response.use(
   (resp) => {
+    const current = requestVersions.get(resp.config) === sessionVersion
     const headerToken = resp.headers?.['x-csrf-token']
-    if (typeof headerToken === 'string' && headerToken) {
-      csrfToken = headerToken
+    if (current && typeof headerToken === 'string' && headerToken) {
+      setCsrfToken(headerToken)
     }
     const payload = resp.data as ApiResult | undefined
     if (payload && typeof payload.code === 'number' && payload.code !== 0) {
-      reportApiError(payload.code, payload.msg, resp.config.url)
+      if (current) reportApiError(payload.code, payload.msg, resp.config.url)
       return Promise.reject(new ApiError(payload.code, payload.msg, resp.status))
     }
     return resp
@@ -82,7 +89,10 @@ http.interceptors.response.use(
     const payload = err?.response?.data as ApiResult | undefined
     const code = payload?.code ?? (status === 401 ? 1002 : status === 403 ? 1003 : 3001)
     const msg = payload?.msg ?? err?.message ?? '网络或系统繁忙，请稍后重试'
-    reportApiError(code, msg, err?.config?.url)
+    const config = err?.config ?? err?.response?.config
+    if (!config || requestVersions.get(config) === sessionVersion) {
+      reportApiError(code, msg, config?.url)
+    }
     return Promise.reject(new ApiError(code, msg, status))
   },
 )

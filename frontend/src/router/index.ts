@@ -35,9 +35,12 @@ export function createCampusRouter(pinia: Pinia, history: RouterHistory = create
   const auth = useAuthStore(pinia)
 
   router.beforeEach(async (to) => {
-    await auth.restoreSession()
     const route = byName.get(String(to.name))
-    if (!route || !route.requiresAuth) return true
+    if (!route?.requiresAuth) {
+      void auth.restoreSession().catch(() => {})
+      return true
+    }
+    await auth.restoreSession()
     if (!auth.user) return { name: 'login', query: { redirect: to.fullPath } }
     if (!canAccessRoute(route, auth.user.role)) return roleHome(auth.user)
     if (auth.user.role === 'student' && !auth.isVerifiedStudent && route.name !== 'profile') {
