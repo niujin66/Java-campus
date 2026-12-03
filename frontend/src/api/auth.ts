@@ -41,6 +41,8 @@ export const login = (input: LoginInput) => apiPost<AuthSession>('/login', input
 export const getSession = () => apiGet<AuthSession>('/auth/session')
 export const logout = () => apiPost<null>('/logout')
 
+export const getCampusCodeCooldown = () => apiGet<{ resendAfter: number }>('/auth/code')
+
 export const sendCampusCode = (identity: CampusIdentity) =>
   apiPost<{ expiresIn: number }>('/auth/code', identity)
 

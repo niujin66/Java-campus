@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { sendCampusCode, verifyCampusCode } from '../api/auth'
 import { resolveLoginTarget } from '../router'
 import { useAuthStore } from '../stores/auth'
+import { useCampusCodeCooldown } from './useCampusCodeCooldown'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -11,11 +12,12 @@ const router = useRouter()
 const studentNo = ref('')
 const campusEmail = ref('')
 const code = ref('')
-const seconds = ref(0)
+const { seconds, checking, sent, refresh: refreshCooldown } = useCampusCodeCooldown(
+  () => auth.user?.role === 'student' && !auth.user.authPending && !auth.isVerifiedStudent,
+)
 const busy = ref(false)
 const error = ref('')
 const feedback = ref('')
-let timer: ReturnType<typeof setInterval> | undefined
 
 const status = computed(() => {
   if (auth.user?.authStatus === 1) return '已通过'
@@ -48,23 +50,24 @@ async function run(action: () => Promise<void>) {
 }
 
 function send() {
-  if (seconds.value) return
+  if (checking.value || seconds.value) return
   void run(async () => {
-    const result = await sendCampusCode(identity())
+    const recipient = identity()
+    const result = await sendCampusCode(recipient).catch(failure => {
+      void refreshCooldown()
+      throw failure
+    })
+    sent()
     feedback.value = `验证码已发送，有效期 ${Math.floor(result.expiresIn / 60)} 分钟。`
-    const nextSendAt = Date.now() + 60_000
-    seconds.value = 60
-    timer = setInterval(() => {
-      seconds.value = Math.max(0, Math.ceil((nextSendAt - Date.now()) / 1000))
-      if (!seconds.value) clearInterval(timer)
-    }, 250)
   })
 }
 
 function submit() {
   void run(async () => {
+    const applicantId = auth.user?.userId
     const result = await verifyCampusCode(identity(), code.value)
-    if (auth.user) auth.setSession({ ...auth.user, ...result })
+    if (!auth.user || auth.user.userId !== applicantId) return
+    auth.setSession({ ...auth.user, ...result })
     code.value = ''
     feedback.value = '校园邮箱已核验，申请已提交。'
   })
@@ -83,7 +86,6 @@ function refresh() {
   })
 }
 
-onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
@@ -106,7 +108,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <label class="auth-field">验证码
           <input v-model.trim="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" />
         </label>
-        <button class="auth-secondary" type="button" :disabled="busy || seconds > 0" @click="send">
+        <button class="auth-secondary" type="button" :disabled="busy || checking || seconds > 0" @click="send">
           {{ seconds > 0 ? `${seconds} 秒后重发` : '发送验证码' }}
         </button>
       </div>

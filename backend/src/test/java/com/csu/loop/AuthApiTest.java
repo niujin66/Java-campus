@@ -25,9 +25,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.mockito.ArgumentCaptor;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -224,6 +227,36 @@ class AuthApiTest {
     private void redisScriptResult(Long result) {
         given(redis.execute(org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
                 anyList(), any(Object[].class))).willReturn(result);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"27001,28", "1,1", "-2,0"})
+    void codeStatusReturnsRemainingSecondsForTheSessionStudent(long remainingMillis, int seconds) throws Exception {
+        given(users.selectAuthStateById(7L)).willReturn(account("student", 1, 0));
+        given(redis.execute(org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("verify:cooldown:7")), any(Object[].class)))
+                .willReturn(remainingMillis);
+        mvc.perform(get("/api/auth/code").session(session("student", 0)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.data.resendAfter").value(seconds))
+                .andExpect(jsonPath("$.data.code").doesNotHaveJsonPath());
+        verifyNoInteractions(mail);
+    }
+
+    @Test
+    void codeStatusDistinguishesUnavailableStorageFromAnExpiredCooldown() throws Exception {
+        given(users.selectAuthStateById(7L)).willReturn(account("student", 1, 0));
+        redisScriptResult(null);
+        mvc.perform(get("/api/auth/code").session(session("student", 0)))
+                .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value(3002));
+    }
+
+    @Test
+    void codeStatusRequiresAStudentSession() throws Exception {
+        mvc.perform(get("/api/auth/code")).andExpect(status().isUnauthorized());
+        given(users.selectAuthStateById(7L)).willReturn(account("club", 1, 1));
+        mvc.perform(get("/api/auth/code").session(session("club", 1))).andExpect(status().isForbidden());
+        verifyNoInteractions(redis, mail);
     }
 
     @Test

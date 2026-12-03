@@ -57,7 +57,7 @@ const tabs = [
       </div>
     </div>
     <div class="profile-auth">
-      <CampusAuthForm v-if="auth.user?.role === 'student'" />
+      <CampusAuthForm v-if="auth.user?.role === 'student'" :key="auth.user.userId" />
       <section class="auth-panel" aria-labelledby="account-security-title">
         <div class="auth-panel-heading">
           <h2 id="account-security-title">账号安全</h2>

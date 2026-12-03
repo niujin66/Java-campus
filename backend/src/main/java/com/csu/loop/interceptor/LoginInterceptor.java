@@ -26,7 +26,8 @@ import java.util.Set;
 @Component
 public class LoginInterceptor implements HandlerInterceptor {
 
-    private static final Set<String> UNVERIFIED_STUDENT_READS = Set.of("/api/auth/session", "/api/user/profile");
+    private static final Set<String> UNVERIFIED_STUDENT_READS = Set.of(
+            "/api/auth/session", "/api/auth/code", "/api/user/profile");
     private static final Set<String> UNVERIFIED_STUDENT_WRITES = Set.of(
             "/api/logout", "/api/auth/code", "/api/auth/verify");
 

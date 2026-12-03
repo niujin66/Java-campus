@@ -37,6 +37,11 @@ public class CampusAuthService {
         this.codes = codes;
     }
 
+    public long codeResendAfter(SessionUser student) {
+        PermissionUtil.checkRole(student, Const.ROLE_STUDENT);
+        return codes.remainingSeconds(student.getUserId());
+    }
+
     public int sendCode(AuthenticatedAccount account, CampusAuthRequest.SendCode request) {
         Long studentId = checkApplicant(account, request.studentNo());
         codes.issue(studentId, request.studentNo(), request.campusEmail().toLowerCase(Locale.ROOT));

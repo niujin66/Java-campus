@@ -37,6 +37,13 @@ public class CampusAuthController {
         this.campusAuth = campusAuth;
     }
 
+    @GetMapping("/auth/code")
+    public Result<CodeCooldown> codeStatus(@RequestAttribute(LoginService.REQUEST_ACCOUNT) AuthenticatedAccount account,
+                                           HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        return Result.ok(new CodeCooldown(campusAuth.codeResendAfter(account.principal())));
+    }
+
     @PostMapping("/auth/code")
     public Result<CodeExpiry> sendCode(@RequestAttribute(LoginService.REQUEST_ACCOUNT) AuthenticatedAccount account,
                                        @Valid @RequestBody CampusAuthRequest.SendCode request) {
@@ -80,4 +87,6 @@ public class CampusAuthController {
     }
 
     public record CodeExpiry(int expiresIn) {}
+
+    public record CodeCooldown(long resendAfter) {}
 }

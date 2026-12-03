@@ -24,6 +24,8 @@ public class CampusCodeService {
     private static final String COOLDOWN_SECONDS = "60";
     private static final int MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final RedisScript<Long> REMAINING_MILLIS =
+            RedisScript.of("return redis.call('PTTL', KEYS[1])", Long.class);
 
     private static final RedisScript<Long> ISSUE = RedisScript.of("""
             local current = redis.call('GET', KEYS[1])
@@ -74,6 +76,18 @@ public class CampusCodeService {
         this.senderAddress = senderAddress;
     }
 
+    private static String cooldownKey(Long studentId) {
+        return "verify:cooldown:" + studentId;
+    }
+
+    public long remainingSeconds(Long studentId) {
+        Long millis = redis.eval(REMAINING_MILLIS, List.of(cooldownKey(studentId)));
+        if (millis == null || millis == -1L) {
+            throw new BizException(ErrorCode.DEPENDENCY_UNAVAILABLE, "验证码服务暂不可用");
+        }
+        return millis <= 0 ? 0 : 1 + (millis - 1) / 1000;
+    }
+
     public void issue(Long studentId, String studentNo, String email) {
         JavaMailSender mail = mailProvider.getIfAvailable();
         if (mail == null || senderAddress.isBlank()) {
@@ -83,7 +97,7 @@ public class CampusCodeService {
         String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         String nonce = UUID.randomUUID().toString();
         String challenge = studentId + "|" + email + "|" + code + "|" + nonce + "|";
-        List<String> keys = List.of(RedisKey.verifyCode(studentNo), "verify:cooldown:" + studentId);
+        List<String> keys = List.of(RedisKey.verifyCode(studentNo), cooldownKey(studentId));
         Long issued = redis.eval(ISSUE, keys, challenge + MAX_ATTEMPTS, nonce, COOLDOWN_SECONDS,
                 String.valueOf(EXPIRES_IN_SECONDS), studentId.toString());
         if (issued == null) {
