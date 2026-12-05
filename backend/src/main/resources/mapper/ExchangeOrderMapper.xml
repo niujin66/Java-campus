@@ -76,4 +76,44 @@
         WHERE id = #{id}
     </update>
 
+    <select id="selectByRequestKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE from_user_id = #{fromUserId} AND request_key = #{requestKey}
+        LIMIT 1
+    </select>
+
+    <select id="selectByQuoteMessageId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE quote_message_id = #{quoteMessageId}
+        LIMIT 1
+    </select>
+
+    <select id="selectMyOrders" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE (from_user_id = #{userId} OR to_user_id = #{userId})
+        <if test="orderStatus != null">
+            AND order_status = #{orderStatus}
+        </if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <update id="updateStatusConditionally">
+        UPDATE `exchange_order`
+        <set>
+            order_status = #{targetStatus},
+            <if test="closeReason != null">close_reason = #{closeReason},</if>
+            <if test="finishTime != null">finish_time = #{finishTime},</if>
+        </set>
+        WHERE id = #{id} AND order_status = #{expectedStatus}
+    </update>
+
+    <update id="updateServiceProgressConditionally">
+        UPDATE `exchange_order`
+        SET service_progress = #{targetProgress}
+        WHERE id = #{id} AND settlement = 'skill' AND service_progress = #{expectedProgress}
+    </update>
+
 </mapper>

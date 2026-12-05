@@ -77,4 +77,22 @@
         WHERE id = #{id}
     </update>
 
+    <update id="lockItemByOrder">
+        UPDATE `item`
+        SET status = 2, lock_kind = 'order', lock_ref_id = #{orderId}, update_time = NOW()
+        WHERE id = #{itemId} AND status = 1 AND is_deleted = 0 AND lock_kind IS NULL
+    </update>
+
+    <update id="unlockItemByOrder">
+        UPDATE `item`
+        SET status = 1, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE id = #{itemId} AND status = 2 AND lock_kind = 'order' AND lock_ref_id = #{orderId} AND is_deleted = 0
+    </update>
+
+    <update id="finishItemsByOrder">
+        UPDATE `item`
+        SET status = 3, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE status = 2 AND lock_kind = 'order' AND lock_ref_id = #{orderId} AND is_deleted = 0
+    </update>
+
 </mapper>
