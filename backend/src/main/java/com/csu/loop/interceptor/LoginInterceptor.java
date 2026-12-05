@@ -1,7 +1,11 @@
 package com.csu.loop.interceptor;
 
+import com.csu.loop.exception.BizException;
 import com.csu.loop.exception.ErrorCode;
+import com.csu.loop.service.LoginService;
+import com.csu.loop.service.LoginService.AuthenticatedAccount;
 import com.csu.loop.util.Const;
+import com.csu.loop.util.PermissionUtil;
 import com.csu.loop.util.Result;
 import com.csu.loop.vo.SessionUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,9 +14,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 /**
  * /api 登录与账号状态拦截器（放行清单在 WebMvcConfig 中集中配置）
@@ -20,10 +26,16 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class LoginInterceptor implements HandlerInterceptor {
 
-    private final ObjectMapper objectMapper;
+    private static final Set<String> UNVERIFIED_STUDENT_READS = Set.of("/api/auth/session", "/api/user/profile");
+    private static final Set<String> UNVERIFIED_STUDENT_WRITES = Set.of(
+            "/api/logout", "/api/auth/code", "/api/auth/verify");
 
-    public LoginInterceptor(ObjectMapper objectMapper) {
+    private final ObjectMapper objectMapper;
+    private final LoginService loginService;
+
+    public LoginInterceptor(ObjectMapper objectMapper, LoginService loginService) {
         this.objectMapper = objectMapper;
+        this.loginService = loginService;
     }
 
     @Override
@@ -37,12 +49,34 @@ public class LoginInterceptor implements HandlerInterceptor {
             writeError(response, ErrorCode.UNAUTHORIZED);
             return false;
         }
-        if (user.getStatus() != null && user.getStatus() == 0) {
+        AuthenticatedAccount refreshed;
+        try {
+            refreshed = loginService.refresh(user.getUserId());
+        } catch (BizException ex) {
             session.invalidate();
-            writeError(response, ErrorCode.ACCOUNT_DISABLED);
+            writeError(response, ex.getErrorCode());
             return false;
         }
+        SessionUser principal = refreshed.principal();
+        session.setAttribute(Const.SESSION_USER, principal);
+        request.setAttribute(LoginService.REQUEST_ACCOUNT, refreshed);
+
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
+        if (path.startsWith("/api/admin/")) {
+            PermissionUtil.checkRole(principal, Const.ROLE_ADMIN);
+        }
+        if (Const.ROLE_STUDENT.equals(principal.getRole()) && !isIdentityOperation(request.getMethod(), path)) {
+            PermissionUtil.requireVerifiedStudent(session);
+        }
         return true;
+    }
+
+    private static boolean isIdentityOperation(String method, String path) {
+        return switch (method) {
+            case "GET", "HEAD" -> UNVERIFIED_STUDENT_READS.contains(path);
+            case "POST" -> UNVERIFIED_STUDENT_WRITES.contains(path);
+            default -> false;
+        };
     }
 
     private void writeError(HttpServletResponse response, ErrorCode code) throws IOException {

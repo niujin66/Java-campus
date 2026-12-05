@@ -32,6 +32,59 @@
         WHERE id = #{id}
     </select>
 
+    <select id="selectByUsername" resultMap="BaseResultMap">
+        SELECT id, username, password, real_name, role, campus, credit_score, auth_status, status, auth_pending
+        FROM `user`
+        WHERE username = #{username}
+           OR (role = 'student' AND auth_status = 1 AND student_no = #{username})
+        ORDER BY (username = #{username}) DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectAuthStateById" resultMap="BaseResultMap">
+        SELECT id, username, real_name, role, campus, credit_score, auth_status, status, auth_pending
+        FROM `user`
+        WHERE id = #{id}
+    </select>
+
+    <select id="otherUserHasStudentNo" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM `user` WHERE student_no = #{studentNo} AND id &lt;&gt; #{id})
+    </select>
+
+    <sql id="Next_Auth_Update_Time">
+        CASE WHEN update_time &gt;= CURRENT_TIMESTAMP THEN TIMESTAMPADD(SECOND, 1, update_time)
+             ELSE CURRENT_TIMESTAMP END
+    </sql>
+
+    <update id="submitCampusAuth">
+        UPDATE `user`
+        SET student_no = #{studentNo}, campus_email = #{campusEmail}, auth_pending = 1, auth_status = 0,
+            update_time = <include refid="Next_Auth_Update_Time"/>
+        WHERE id = #{id} AND role = 'student' AND status = 1 AND auth_pending = 0
+          AND (auth_status IS NULL OR auth_status &lt;&gt; 1)
+    </update>
+
+    <select id="listPendingCampusAuth" resultMap="BaseResultMap">
+        SELECT id, username, real_name, student_no, campus_email, campus, auth_status, auth_pending, update_time
+        FROM `user`
+        WHERE auth_pending = 1 AND role = 'student' AND status = 1
+        ORDER BY update_time ASC, id DESC
+    </select>
+
+    <update id="reviewCampusAuth">
+        UPDATE `user`
+        <set>
+            auth_pending = 0,
+            update_time = <include refid="Next_Auth_Update_Time"/>,
+            <choose>
+                <when test="pass">auth_status = 1</when>
+                <otherwise>auth_status = 2, student_no = NULL, campus_email = NULL</otherwise>
+            </choose>
+        </set>
+        WHERE id = #{id} AND auth_pending = 1 AND role = 'student' AND status = 1
+        <if test="expectedSubmittedAt != null">AND update_time = #{expectedSubmittedAt}</if>
+    </update>
+
     <insert id="insert" parameterType="com.csu.loop.entity.User" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO `user` (username, password, real_name, role, student_no, college, campus, credit_score, auth_status, status, contact, campus_email, auth_pending)
         VALUES (#{username}, #{password}, #{realName}, #{role}, #{studentNo}, #{college}, #{campus}, #{creditScore}, #{authStatus}, #{status}, #{contact}, #{campusEmail}, #{authPending})
