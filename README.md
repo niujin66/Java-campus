@@ -1,30 +1,50 @@
-# 校园闲置互助流转平台（Campus Loop · 中南蓝集）
+# 校园闲置互助流转平台（Campus Loop）
 
 > 架构基线：`Vue 3 + TypeScript + Vite + Tailwind CSS v4` ｜ `Java 17 + Spring Boot 3.5.x + Spring MVC 6.2 + MyBatis 3.5` ｜ `MySQL 8.4 LTS + Redis 7.4`
 
-## 1. 目录结构
+## 1. 仓库标准化目录结构
 
 - `AGENTS.md`：DeepSeek Harness 自动读取的编码与契约红线（≤60 行）
-- `docs/`：冻结版数据库建表脚本 `schema.sql`（17 张表）与 `DESIGN_SYSTEM.md`（V3.0）
-- `backend/`：Spring Boot 3.5 + MyBatis 3.5 后端工程（内置 `mvnw.cmd` / `mvnw`，Maven 可执行 JAR 交付）
-- `frontend/`：Vue 3 + TypeScript + Vite 前端工程（迁移自 `csu-campus-loop-ui`，含暖调样式与组件测试）
+- `sql/`：数据库建表脚本 `schema.sql`（17 张表）与可重入初始化数据 `data.sql`（同步于 `backend/src/main/resources/sql/`）
+- `backend/`：Spring Boot 3.5 + MyBatis 3.5 后端工程（内置 `mvnw.cmd` / `mvnw` 与阿里云镜像配置，Maven 可执行 JAR 交付）
+- `frontend/`：Vue 3 + TypeScript + Vite 前端工程（含 V3.0 暖调 `tokens.css`、Axios/Pinia/20 路由契约与 Vitest 测试）
+- `docs/`：严格遵循《08 校园闲置互助流转平台_产出物清单》编号与归档目录规范：
+  - `docs/00_产出物汇总总表.md`：全过程 46 项产出物状态总表
+  - `docs/01-立项/`：立项书定稿（`01-01`）
+  - `docs/02-需求/`：项目开发文档说明书（`02-01`）
+  - `docs/03-设计/`：概要设计（`03-01`）、数据库脚本（`03-02`）、UI 设计稿与规范（`03-04`）、详细设计 DDD（`03-05`）
+  - `docs/04-实现/`：实现总览与项目说明（`04-00`）、代码评审记录（`04-06`）、联调自测记录（`04-07`）、版本变更日志（`04-08`）
+  - `docs/05-测试/`：测试与验收目录（阶段五产出物）
+  - `docs/06-交付/`：交付与运维目录（阶段六产出物）
+  - `docs/07-管理/`：仓库分支规范（`07-01`）、开发规范（`07-02`）、AI 辅助开发记录（`07-03`）、Harness 提示词手册（`07-04`）
 
-## 2. 本地开发启动（前后端分离联调）
+## 2. 数据库初始化
 
-1. 启动前端开发服务器（端口 `5173`，自动将 `/api` 与 `/upload` 代理至 `127.0.0.1:8080`）：
+```sql
+CREATE DATABASE IF NOT EXISTS campus_loop DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE campus_loop;
+SOURCE sql/schema.sql;
+SOURCE sql/data.sql;
+```
+初始演示账号（密码统一为 `123456`）：`admin`、`club01`～`club03`、`student01`～`student02`。
+
+## 3. 本地开发启动（前后端分离联调）
+
+1. 复制 `backend/src/main/resources/application-dev.yml.example` 为 `application-dev.yml` 并填写本机 MySQL/Redis 密码。
+2. 启动前端开发服务器（端口 `5173`，自动将 `/api` 与 `/upload` 代理至 `127.0.0.1:8080`）：
    ```powershell
    cd frontend
    npm install
    npm run dev
    ```
-2. 启动后端服务（端口 `8080`，Windows 下可直接使用内置 Maven Wrapper）：
+3. 启动后端服务（端口 `8080`，Windows 下可直接使用内置 Maven Wrapper）：
    ```powershell
    cd backend
-   .\mvnw.cmd spring-boot:run
+   .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
    ```
-3. 验证探活接口：`GET http://127.0.0.1:8080/api/health` 返回 `{"code":0,"msg":"ok",...}`。
+4. 验证探活接口：`GET http://127.0.0.1:8080/api/health` 返回 `{"code":0,"msg":"ok",...}`。
 
-## 3. 同源可执行 JAR 构建与运行
+## 4. 同源可执行 JAR 构建与运行
 
 ```powershell
 # 1）构建前端静态产物到 frontend/dist
@@ -37,11 +57,12 @@ cd ..\backend
 .\mvnw.cmd clean package
 
 # 3）启动同源应用
-java -jar target\campus-loop-backend-0.1.0-SNAPSHOT.jar
+java -jar target\campus-loop-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=dev
 ```
 
-## 4. Git 分支与协作规范
+## 5. Git 分支与协作规范
 
-- `main`：可发布演示版本分支（仅由组长合并验证通过的集成版）。
+详见 `docs/07-管理/07-01_校园闲置互助流转平台_仓库与分支规范_V1.0.md`：
+- `main`：演示发布分支（禁止直接 push）。
 - `develop`：日常集成分支。
-- `feature/<模块名>`：四人按提示词手册切出的独立开发分支，合入 `develop` 前须完成交叉代码评审与验收清单自测。
+- `feature/<模块名>`：按模块拉取开发，合入 `develop` 前须通过测试与交叉评审。

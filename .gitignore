@@ -1,6 +1,8 @@
 # 后端构建与运行产物
 backend/target/
 backend/*.log
+docs/04-实现/*.jar
+docs/06-交付/*.zip
 
 # 前端依赖与构建产物
 frontend/node_modules/
@@ -18,6 +20,11 @@ backend/src/main/resources/application-local.yml
 upload/
 certificate/
 logs/
+
+# Office 锁文件与临时文件
+~$*.docx
+~$*.xlsx
+*.tmp
 
 # IDE 与系统文件
 .idea/

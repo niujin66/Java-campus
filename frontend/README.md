@@ -1,53 +1,36 @@
-# Campus Loop 中南大学校园闲置互助平台
+# Campus Loop · 前端工程（Vue 3 + TypeScript + Vite）
 
-这是用于小组课程项目讨论与评审的前端 UI 原型，采用 Vue 3、TypeScript、Vite、Tailwind CSS 和 Lucide 图标。当前版本以白底、深色文字和蓝色重点色为统一视觉规范。
+本目录为「校园闲置互助流转平台」前端工程，与 `../backend` 协同运行：开发期通过 Vite 代理访问 `/api` 与 `/upload`，生产打包时由 `backend/pom.xml` 自动将 `dist/` 嵌入可执行 JAR 的 `static/` 目录实现同源发布。
 
-## 本地运行
+## 本地运行与测试
 
-需要 Node.js 20.19 或更新版本，以及 npm。
+环境要求：Node.js 20.19+ 与 npm。
 
-```bash
-npm ci
+```powershell
+npm install
 npm run dev
 ```
 
-终端会显示本地访问地址。其他检查命令：
+检查与构建命令：
 
-```bash
+```powershell
 npm test
 npm run build
 ```
 
-## 已完成的演示界面
-
-- 顶部搜索、六项业务导航、分类及细分类目筛选、校区和价格筛选。
-- 闲置商品卡片与详情，包括醒目售价、品相、校区和发布者。
-- 单件与批量发布表单，包含明确的“物品标题”字段。
-- 独立的站内私信页面：右上角入口、会话列表、搜索、消息输入、报价和换物意向；聊天区域占满主视图可用空间。
-- 技能互助、公益捐赠、换物集市、流转记录、个人中心和后台相关的部分展示界面。
-
-## 当前边界
-
-**本仓库是前端交互原型，不是已完成的业务系统。** 演示数据保存在浏览器内存，刷新页面后可能丢失；没有连接 Spring Boot、MySQL 或真实站内消息服务。页面中出现的校园认证、审核、预约、信用分和凭证等内容均为示例，不构成中南大学官方服务。
-
-正式开发的业务规则、接口编号、并发约束、角色权限和数据模型以随包提供的《概要设计》为准；原型演示不等于后端业务已经实现。
-
-## 代码位置
+## 目录说明
 
 | 位置 | 说明 |
 | --- | --- |
-| `src/App.vue` | 页面切换、全局入口和本地演示状态 |
-| `src/components/SiteHeader.vue` | 顶部搜索、业务导航、私信和个人入口 |
-| `src/views/MarketplaceView.vue` | 商品广场、分类及筛选 |
-| `src/views/MessagesView.vue` | 独立站内私信界面 |
-| `src/lib/messages.ts` | 会话与消息的本地演示状态 |
-| `src/views/PublishView.vue` | 闲置发布与预览 |
-| `src/styles/messages.css` | 私信页面布局与响应式规则 |
-| `src/styles/refinement.css` | 统一蓝白视觉样式 |
-| `tests/` | 已有前端单元测试 |
+| `src/api/http.ts` | Axios 统一请求封装（自动携带 `withCredentials`、`X-CSRF-TOKEN` 与业务码拦截） |
+| `src/stores/auth.ts` | Pinia 用户会话与三角色权限状态 Store |
+| `src/router/routes.ts` | 对齐《概要设计 V1.5》的 01～20 页面路由表契约与守卫 |
+| `src/styles/tokens.css` | Claude 暖调编辑风 Design System V3.0 CSS 变量 |
+| `src/styles/refinement.css` & `messages.css` | 页面与独立消息中心布局样式 |
+| `src/components/` & `src/views/` | 公共头部、商品卡与核心业务页面组件 |
+| `tests/` | Vitest 单元与布局契约测试（15 条） |
 
-## 后续联调建议
+## 联调说明
 
-1. 按概要设计确定鉴权、物品、会话与流转单的数据接口，替换前端静态数据。
-2. 会话模块对接 B32～B34、X08～X09；报价接受必须由服务端核验当前版本并生成正式单，不能仅靠聊天文字确认成交。
-3. 统一身份、隐私权限、实收凭证、预约核销及订单并发控制属于后端工作，不应从 UI 可点击推定已经完成。
+- 接口路径、状态码、DTO/VO 结构严格以 `../docs/03-设计/03-01_校园闲置互助流转平台_需求开发概要设计_V1.5.docx` 第四章为准。
+- 会话模块对接 `B32～B34`、`X08～X09`，报价接受、物品锁占用与预约核销均以服务端事务结果为准。
