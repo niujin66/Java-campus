@@ -1,5 +1,14 @@
 -- 校园闲置互助流转平台（Campus Loop · 中南蓝集）可重入初始化数据脚本 (V1.5)
 -- 说明：所有演示账号初始密码均为 123456（BCrypt 强度 10 散列）
+--
+-- 可重入包装（公共基础模块对齐新增；演示数据内容未变）：
+--   1. 前置 SET NAMES utf8mb4：Windows 客户端默认 gbk，缺此句会以 gbk 解析本文件，
+--      导致 ERROR 1406 Data too long for column 'real_name'，中文全部写入失败；
+--   2. 前置 USE `campus_loop`：可与 schema.sql 一样直接执行 mysql < sql/data.sql；
+--   3. 全部写入均为 INSERT ... ON DUPLICATE KEY UPDATE，可重复执行不报错。
+
+SET NAMES utf8mb4;
+USE `campus_loop`;
 
 -- 1. 演示账号（1 名管理员 + 3 个公益社团 + 2 名已认证学生）
 INSERT INTO `user` (`id`, `username`, `password`, `real_name`, `role`, `student_no`, `college`, `campus`, `credit_score`, `auth_status`, `status`, `contact`, `campus_email`, `auth_pending`)
