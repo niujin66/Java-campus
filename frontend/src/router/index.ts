@@ -43,7 +43,7 @@ export function createCampusRouter(pinia: Pinia, history: RouterHistory = create
     await auth.restoreSession()
     if (!auth.user) return { name: 'login', query: { redirect: to.fullPath } }
     if (!canAccessRoute(route, auth.user.role)) return roleHome(auth.user)
-    if (auth.user.role === 'student' && !auth.isVerifiedStudent && route.name !== 'profile') {
+    if (auth.user.role === 'student' && !auth.isVerifiedStudent && !['profile', 'credit-archive'].includes(route.name)) {
       return { name: 'profile', query: { verify: '1', redirect: to.fullPath } }
     }
     return true

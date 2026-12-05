@@ -22,6 +22,7 @@ public interface UserMapper {
                          @Param("expectedSubmittedAt") LocalDateTime expectedSubmittedAt);
 
     int insert(User record);
+    int addCreditScore(@Param("id") Long id, @Param("delta") int delta);
 
     int updateById(User record);
 }

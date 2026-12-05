@@ -3,8 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { ArrowLeft, ArrowLeftRight, BadgeCheck, BookOpen, ChevronRight, Clock3, Heart, MapPin, MessageCircle, ShieldCheck, Star, Tags, CheckCircle2, Package, CalendarDays } from 'lucide-vue-next'
 import { formatPrice } from '../lib/catalog'
 import type { Listing } from '../data/items'
+import ItemReportForm from '../components/ItemReportForm.vue'
+import { useAuthStore } from '../stores/auth'
 
-const props = defineProps<{ item: Listing | null; favorite: boolean }>()
+const props = defineProps<{ item: Listing | null; itemId: string; favorite: boolean }>()
+const auth = useAuthStore()
+const reportItemId = computed(() => auth.isVerifiedStudent && /^[1-9]\d{0,9}$/.test(props.itemId)
+  && Number(props.itemId) <= 2147483647 ? Number(props.itemId) : null)
 const emit = defineEmits<{ back: []; favorite: [id: string]; chat: [id: string]; exchange: [id: string] }>()
 const imageFailed = ref(false)
 const photoIndex = ref(0)
@@ -16,8 +21,8 @@ watch(() => props.item?.id, () => { photoIndex.value = 0; imageFailed.value = fa
 <template>
   <div class="container-wide detail-page">
     <div class="detail-breadcrumb"><button type="button" @click="emit('back')"><ArrowLeft :size="17" /> 返回闲置广场</button><ChevronRight :size="14" /><span>{{ item?.category ?? '商品详情' }}</span><ChevronRight :size="14" /><span class="current">{{ item?.title || '未找到物品' }}</span></div>
-    <div v-if="!item" class="detail-not-found"><Package :size="48" /><h2>这件物品暂时找不到了</h2><p>可能已经下架，回闲置广场看看其他好物吧。</p><button class="btn-blue" @click="emit('back')">返回闲置广场</button></div>
-    <template v-else>
+    <div v-if="!item && !reportItemId" class="detail-not-found"><Package :size="48" /><h2>这件物品暂时找不到了</h2><p>可能已经下架，回闲置广场看看其他好物吧。</p><button class="btn-blue" @click="emit('back')">返回闲置广场</button></div>
+    <template v-if="item">
       <div class="detail-grid">
         <div class="detail-gallery">
           <div class="detail-image" :style="{ background: item.imageTint }">
@@ -41,5 +46,6 @@ watch(() => props.item?.id, () => { photoIndex.value = 0; imageFailed.value = fa
       </div>
       <div class="detail-below"><div class="detail-description"><h2>物品详情</h2><div class="detail-desc-chips"><span><Tags :size="16" /> {{ item.category }} · {{ item.subcategory }}</span><span><MapPin :size="16" /> {{ item.campus }}</span><span><CheckCircle2 :size="16" /> {{ item.condition }}</span></div><p>{{ item.description }}</p><h3>交换偏好</h3><div class="wish-box"><ArrowLeftRight :size="19" /><span>{{ item.wish || '支持私信议价，具体交换方式与卖家商议。' }}</span></div><h3>面交建议</h3><p>建议在图书馆、教学楼入口等校内公共区域预约面交，确认外观、配件和功能后再完成核销。</p></div><aside class="flow-explain"><h2>Campus Loop 安心流转</h2><div class="flow-step"><span><MessageCircle :size="18" /></span><div><strong>聊聊与报价</strong><p>发私信，提出价格或换物意向</p></div></div><div class="flow-step"><span><CalendarDays :size="18" /></span><div><strong>确认后预约面交</strong><p>达成一致，约定校园交接地点</p></div></div><div class="flow-step"><span><BadgeCheck :size="18" /></span><div><strong>现场核验并完成</strong><p>扫码核销后，双方可进行评价</p></div></div><div class="flow-rule"><BookOpen :size="16" /> 正式流转单以双方确认的条件为准</div></aside></div>
     </template>
+    <ItemReportForm v-if="reportItemId" :key="reportItemId" :item-id="reportItemId" />
   </div>
 </template>

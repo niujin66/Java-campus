@@ -1,0 +1,14 @@
+.governance > .auth-panel + .auth-panel { margin-top: 1rem; }
+.governance .auth-panel-heading { flex-wrap: wrap; gap: .75rem; }
+.governance h1 { font-size: 1.5rem; font-weight: 700; }
+.governance h2 { font-size: 1.125rem; font-weight: 650; }
+.governance-list { list-style: none; padding: 0; margin: .75rem 0; }
+.governance-list > li { padding: .9rem 0; border-top: 1px solid #dee6ee; overflow-wrap: anywhere; }
+.governance-list p { margin: .35rem 0; white-space: pre-wrap; }
+.governance-form { display: grid; gap: .65rem; margin-top: .65rem; }
+.governance select, .governance input, .governance textarea {
+  padding: .5rem .65rem; border: 1px solid #aebed0; border-radius: .45rem;
+  background-color: var(--surface, #fff); color: inherit; font: inherit; min-width: 0; max-width: 100%;
+}
+.governance textarea { width: 100%; }
+.governance .auth-inline { flex-wrap: wrap; gap: .65rem; }

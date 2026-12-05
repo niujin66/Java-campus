@@ -110,4 +110,8 @@
         WHERE id = #{id}
     </update>
 
+    <update id="addCreditScore">
+        UPDATE `user` SET credit_score = COALESCE(credit_score, 100) + #{delta}
+        WHERE id = #{id}
+    </update>
 </mapper>

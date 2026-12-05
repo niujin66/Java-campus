@@ -1,5 +1,6 @@
 package com.csu.loop.controller;
 
+import com.csu.loop.aspect.OperLog;
 import com.csu.loop.dto.PageQuery;
 import com.csu.loop.dto.auth.CampusAuthRequest;
 import com.csu.loop.exception.BizException;
@@ -67,6 +68,7 @@ public class CampusAuthController {
     }
 
     @PostMapping("/admin/auth/review")
+    @OperLog(type = "campus_identity_review", desc = "管理员复核校园身份")
     public Result<ReviewResult> review(
             @RequestAttribute(LoginService.REQUEST_ACCOUNT) AuthenticatedAccount account,
             @RequestHeader(name = "X-Auth-Submitted-At", required = false) String submittedAt,

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { ArrowLeft, Check, ChevronRight, ImagePlus, Info, MapPin, Plus, Trash2, UploadCloud } from 'lucide-vue-next'
-import { categories, campuses, type Listing, type ListingMode } from '../data/items'
-import { getSubcategories } from '../lib/catalog'
+import { campuses, type Listing, type ListingMode } from '../data/items'
+import { checkPublication, getPublicationPolicy, type Category, type PublicationPolicy } from '../api/creditModeration'
 import { buildPublishListings, validateDraft, validateImageSelection, type PublishDraft } from '../lib/publishing'
 
 const emit = defineEmits<{ back: []; published: [items: Listing[]] }>()
@@ -14,16 +14,52 @@ const handoffPoint = ref('')
 const availableTime = ref('课余时间 09:00–21:00')
 const error = ref('')
 const errorIndex = ref<number | null>(null)
+const policy = ref<PublicationPolicy>()
+const checkingPolicy = ref(false)
+const policyError = ref('')
+const categories = computed(() => policy.value?.categories ?? [])
+const topCategories = computed(() => categories.value.filter(category => !category.parentId))
+const categoryIndex = computed(() => new Map(categories.value.map(category => [category.id, category])))
 
-function makeDraft(): PublishDraft {
+type CategorizedDraft = PublishDraft & { categoryId: number | ''; subcategoryId: number | '' }
+
+function makeDraft(): CategorizedDraft {
   return {
+    categoryId: '', subcategoryId: '',
     title: '', category: '', subcategory: '', price: null,
     description: '', images: [], condition: '九成新',
     mode: '换物优先', wish: '',
   }
 }
 
-const drafts = ref<PublishDraft[]>([makeDraft()])
+function subcategories(parent: number | ''): Category[] {
+  if (!parent) return []
+  return categories.value.filter(category => {
+    let ancestor = category.parentId
+    while (ancestor) {
+      if (ancestor === parent) return true
+      ancestor = categoryIndex.value.get(ancestor)?.parentId ?? null
+    }
+    return false
+  })
+}
+
+async function refreshPolicy() {
+  checkingPolicy.value = true
+  policyError.value = ''
+  try {
+    policy.value = await getPublicationPolicy()
+  } catch (failure) {
+    policy.value = undefined
+    policyError.value = (failure as Error).message
+  } finally {
+    checkingPolicy.value = false
+  }
+}
+
+onMounted(refreshPolicy)
+
+const drafts = ref<CategorizedDraft[]>([makeDraft()])
 const visibleDrafts = computed(() => batchMode.value ? drafts.value : drafts.value.slice(0, 1))
 const firstDraft = computed(() => drafts.value[0])
 const previewTotal = computed(() => visibleDrafts.value.reduce((sum, item) => sum + (Number(item.price) || 0), 0))
@@ -83,11 +119,21 @@ async function onUpload(event: Event, index: number) {
   }
 }
 
-function submit() {
+async function submit() {
+  if (checkingPolicy.value) return
   clearError()
+  await refreshPolicy()
+  if (!policy.value?.canPublish) return
+  const selectedIds: number[] = []
   for (const [index, draft] of visibleDrafts.value.entries()) {
+    const root = draft.categoryId ? categoryIndex.value.get(draft.categoryId) : undefined
+    const options = subcategories(draft.categoryId)
+    const child = options.find(category => category.id === draft.subcategoryId)
+    draft.category = root && !root.parentId ? root.name : ''
+    draft.subcategory = child?.name ?? (options.length ? '' : draft.category)
     const issue = validateDraft(draft)
     if (issue) return showError(`第 ${index + 1} 件物品：${issue}`, index)
+    if (root) selectedIds.push(child?.id ?? root.id)
   }
   if (!campus.value) return showError('请选择所在校区', -1)
 
@@ -97,6 +143,14 @@ function submit() {
     Date.now(),
     batchMode.value,
   )
+  checkingPolicy.value = true
+  try {
+    await checkPublication(selectedIds)
+  } catch (failure) {
+    return showError((failure as Error).message, -1)
+  } finally {
+    checkingPolicy.value = false
+  }
   emit('published', items)
 }
 </script>
@@ -126,6 +180,13 @@ function submit() {
 
     <div class="publish-grid">
       <form class="publish-form" @submit.prevent="submit">
+        <p v-if="checkingPolicy" role="status">正在核对发布资格和分类…</p>
+        <div v-if="policyError" class="form-error" role="alert">
+          {{ policyError }} <button class="btn-outline-blue" type="button" @click="refreshPolicy">重试</button>
+        </div>
+        <p v-else-if="policy && !policy.canPublish" class="form-error" role="alert">
+          {{ policy.restrictedByAdmin ? '管理员已限制此账号发布。' : `当前积分 ${policy.creditScore} 分，达到 60 分后可发布。` }}
+        </p>
         <section
           v-for="(draft, index) in visibleDrafts"
           :id="`publish-item-${index}`"
@@ -147,16 +208,16 @@ function submit() {
           <div class="field-row">
             <div class="field">
               <label :for="`category-${index}`">物品分类 <span>*</span></label>
-              <select :id="`category-${index}`" v-model="draft.category" @change="draft.subcategory = ''">
+              <select :id="`category-${index}`" v-model="draft.categoryId" @change="draft.subcategoryId = ''">
                 <option value="" disabled>选择物品大类</option>
-                <option v-for="cat in categories" :key="cat.name" :value="cat.name">{{ cat.name }}</option>
+                <option v-for="cat in topCategories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
               </select>
             </div>
             <div class="field">
               <label :for="`subcategory-${index}`">细分类目 <span>*</span></label>
-              <select :id="`subcategory-${index}`" v-model="draft.subcategory" :disabled="!draft.category">
+              <select :id="`subcategory-${index}`" v-model="draft.subcategoryId" :disabled="!subcategories(draft.categoryId).length">
                 <option value="" disabled>选择细分类目</option>
-                <option v-for="sub in getSubcategories(draft.category)" :key="sub" :value="sub">{{ sub }}</option>
+                <option v-for="sub in subcategories(draft.categoryId)" :key="sub.id" :value="sub.id">{{ sub.name }}</option>
               </select>
             </div>
           </div>
@@ -230,7 +291,7 @@ function submit() {
         </section>
 
         <div class="publish-total-bar"><span>本次准备发布 <strong>{{ visibleDrafts.length }}</strong> 件物品</span><strong>参考总价 ¥{{ previewTotal.toLocaleString('zh-CN') }}</strong></div>
-        <div class="form-submit-actions"><button class="btn-outline-blue" type="button" @click="emit('back')">返回广场</button><button class="btn-blue" type="submit"><Plus :size="18" /> 确认发布 {{ visibleDrafts.length }} 件</button></div>
+        <div class="form-submit-actions"><button class="btn-outline-blue" type="button" @click="emit('back')">返回广场</button><button class="btn-blue" type="submit" :disabled="checkingPolicy || !policy?.canPublish"><Plus :size="18" /> 确认发布 {{ visibleDrafts.length }} 件</button></div>
       </form>
 
       <aside class="publish-aside">

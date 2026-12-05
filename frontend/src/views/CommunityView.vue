@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowLeftRight, ArrowUpRight, CalendarDays, Camera, CheckCircle2, ChevronRight, Clock3, Code2, Gift, HeartHandshake, MapPin, MessageCircle, Package, Plus, QrCode, ShieldCheck, Sparkles, Star, Users, Zap, BookOpen, FileCheck2, Check, AlertCircle, Eye, Laptop } from 'lucide-vue-next'
+import { ArrowLeftRight, ArrowUpRight, CalendarDays, Camera, CheckCircle2, ChevronRight, Clock3, Code2, Gift, HeartHandshake, MapPin, MessageCircle, Package, Plus, QrCode, ShieldCheck, Sparkles, Star, Users, Zap, BookOpen, FileCheck2, Check, AlertCircle, Laptop } from 'lucide-vue-next'
 import type { Listing } from '../data/items'
 import ProductCard from '../components/ProductCard.vue'
 
@@ -10,7 +10,6 @@ const urgentTab = ref('加急出')
 const skillsCategory = ref('全部技能')
 const exchangeComplete = ref(false)
 const showQr = ref(false)
-const adminTab = ref('物品审核')
 
 const modules: Record<string, { title: string; subtitle: string; kicker: string }> = {
   skills: { title: '交换技能，也交换可能。', subtitle: '设计、摄影、编程、语言……你擅长的，刚好是别人的需要。', kicker: 'SKILLS EXCHANGE' },
@@ -70,6 +69,13 @@ const urgentRequests = [
 
     <template v-if="kind === 'exchange'"><section class="community-main-section exchange-workspace"><div class="community-section-heading"><div><h2>我的流转进度</h2><p>从意向沟通到面交核销，重要节点都在这里</p></div><button class="btn-outline-blue" @click="emit('switch', 'market')">逛逛闲置广场 <ArrowUpRight :size="16" /></button></div><div class="exchange-overview"><div><strong>02</strong><span>进行中的流转</span></div><div><strong>08</strong><span>已完成交换</span></div><div><strong>820</strong><span>当前诚信积分</span></div></div><article class="exchange-order"><div class="order-top"><div><span class="order-identity">流转单 · EX20261121001</span><h3>米家护眼台灯 Pro · 亮度可调</h3></div><span class="order-status" :class="{ done: exchangeComplete }">{{ exchangeComplete ? '已完成' : '待面交核销' }}</span></div><div class="order-steps"><div class="complete"><Check :size="16" /><span>报价已确认</span></div><div class="complete"><Check :size="16" /><span>预约已成功</span></div><div :class="{ complete: exchangeComplete }"><Check v-if="exchangeComplete" :size="16" /><QrCode v-else :size="16" /><span>现场扫码核销</span></div><div :class="{ complete: exchangeComplete }"><Star :size="16" /><span>完成与评价</span></div></div><div class="appointment-details"><div><CalendarDays :size="18" /><span><small>预约面交时间</small><strong>11 月 22 日 18:00 - 18:30</strong></span></div><div><MapPin :size="18" /><span><small>面交地点</small><strong>新校区 · 图书馆一楼入口</strong></span></div></div><div class="order-actions"><button class="btn-outline-blue" @click="showQr = !showQr"><QrCode :size="16" /> {{ showQr ? '收起示例核销码' : '查看示例核销码' }}</button><button v-if="!exchangeComplete" class="btn-blue" @click="exchangeComplete = true; emit('toast', '演示流转已标记完成，真实核销需服务端验证')"><CheckCircle2 :size="16" /> 模拟完成面交</button></div><div v-if="showQr" class="demo-qr"><QrCode :size="96" :stroke-width="1" /><span>UI 示例 · 不可实际核销</span></div></article><div class="flow-info-grid"><div><MessageCircle :size="21" /><strong>会话议价</strong><p>价格、换物意向与还价记录在会话内</p></div><div><FileCheck2 :size="21" /><strong>正式流转单</strong><p>双方接受报价后才生成正式订单</p></div><div><ShieldCheck :size="21" /><strong>履约记录</strong><p>核销成功后计入诚信积分与评价</p></div></div></section></template>
 
-    <template v-if="kind === 'admin'"><section class="community-main-section"><div class="community-section-heading"><div><h2>平台运行概览</h2><p>课程项目管理员演示界面，不连接真实管理数据</p></div><span class="role-chip"><ShieldCheck :size="15" /> 管理员演示</span></div><div class="admin-stats"><div><span><Package :size="20" /></span><strong>1,286</strong><small>累计发布物品</small></div><div><span><CheckCircle2 :size="20" /></span><strong>934</strong><small>完成流转</small></div><div><span><FileCheck2 :size="20" /></span><strong>18</strong><small>待审核事项</small></div><div><span><HeartHandshake :size="20" /></span><strong>136</strong><small>已登记捐赠</small></div></div><div class="admin-review"><div class="admin-tabs"><button v-for="t in ['物品审核', '捐赠审核', '信用申诉', '操作日志']" :key="t" :class="{ active: adminTab === t }" @click="adminTab = t">{{ t }}</button></div><div class="admin-table-head"><strong>{{ adminTab }}</strong><span>演示记录</span></div><div class="admin-table"><div class="admin-table-label"><span>申请编号</span><span>申请内容</span><span>申请人</span><span>状态</span><span>操作</span></div><div v-for="(n, i) in 4" :key="i" class="admin-table-row"><span>CL2026112{{ n }}0{{ i }}</span><span>{{ adminTab === '物品审核' ? ['九成新笔记本电脑', '毕业季台灯转让', '高数教材套装', '二手城市自行车'][i] : adminTab === '捐赠审核' ? '社团实收物资申请' : adminTab === '信用申诉' ? '履约评价争议' : '业务操作记录' }}</span><span>{{ ['林同学', '王同学', '陈同学', '周同学'][i] }}</span><span class="pending">待处理</span><button @click="emit('toast', '审核操作为 UI 演示，需要后端权限与审计校验')"><Eye :size="15" /> 查看</button></div></div></div></section></template>
+    <template v-if="kind === 'admin'"><section class="community-main-section"><div class="community-section-heading"><div><h2>平台运行概览</h2><p>课程项目管理员演示界面，不连接真实管理数据</p></div><span class="role-chip"><ShieldCheck :size="15" /> 管理员演示</span></div><div class="admin-stats"><div><span><Package :size="20" /></span><strong>1,286</strong><small>累计发布物品</small></div><div><span><CheckCircle2 :size="20" /></span><strong>934</strong><small>完成流转</small></div><div><span><FileCheck2 :size="20" /></span><strong>18</strong><small>待审核事项</small></div><div><span><HeartHandshake :size="20" /></span><strong>136</strong><small>已登记捐赠</small></div></div>
+      <div class="auth-inline admin-review">
+        <RouterLink class="auth-secondary" :to="{ name: 'admin-audit', query: { tab: 'items' } }">物品审核</RouterLink>
+        <RouterLink class="auth-secondary" :to="{ name: 'admin-audit' }">校园身份复核</RouterLink>
+        <RouterLink class="auth-secondary" :to="{ name: 'admin-audit', query: { tab: 'reports' } }">举报与申诉</RouterLink>
+        <RouterLink class="auth-secondary" :to="{ name: 'admin-audit', query: { tab: 'categories' } }">物品分类</RouterLink>
+      </div>
+    </section></template>
   </div>
 </template>

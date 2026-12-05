@@ -3,6 +3,7 @@ package com.csu.loop;
 import com.csu.loop.entity.User;
 import com.csu.loop.entity.Notify;
 import com.csu.loop.mapper.NotifyMapper;
+import com.csu.loop.mapper.OperLogMapper;
 import com.csu.loop.mapper.UserMapper;
 import com.csu.loop.util.Const;
 import com.csu.loop.vo.SessionUser;
@@ -56,6 +57,9 @@ class AuthApiTest {
 
     @MockitoBean
     private NotifyMapper notifications;
+
+    @MockitoBean
+    private OperLogMapper operationLogs;
 
     @MockitoBean
     private StringRedisTemplate redis;
@@ -274,6 +278,31 @@ class AuthApiTest {
                                 """))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(2005));
         verifyNoInteractions(notifications);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"student", "club"})
+    void onlyAdminsCanReadOrDecideItemReviews(String role) throws Exception {
+        given(users.selectAuthStateById(7L)).willReturn(account(role, 1, 1));
+        mvc.perform(get("/api/admin/item/pending").session(session(role, 1)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(1003));
+        mvc.perform(post("/api/admin/item/audit").session(session(role, 1))
+                        .header(Const.CSRF_HEADER, "old-csrf").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"itemIds":[1],"pass":true}
+                                """))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(1003));
+    }
+
+    @Test
+    void itemReviewRequiresAnExplicitDecisionAndReasonForRejection() throws Exception {
+        given(users.selectAuthStateById(7L)).willReturn(account("admin", 1, 1));
+        for (String body : List.of("{\"itemIds\":[1]}", "{\"itemIds\":[1],\"pass\":false}",
+                "{\"itemIds\":[1,1],\"pass\":true}")) {
+            mvc.perform(post("/api/admin/item/audit").session(session("admin", 1))
+                            .header(Const.CSRF_HEADER, "old-csrf").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1001));
+        }
     }
 
     private static User account(String role, int status, int authStatus) {

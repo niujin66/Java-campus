@@ -10,7 +10,10 @@ import PublishView from './views/PublishView.vue'
 import CommunityView from './views/CommunityView.vue'
 import ProfileView from './views/ProfileView.vue'
 import LoginView from './views/LoginView.vue'
-import IdentityReviewView from './views/IdentityReviewView.vue'
+import AdminAuditView from './views/AdminAuditView.vue'
+import CreditArchiveView from './views/CreditArchiveView.vue'
+import OrderReviewView from './views/OrderReviewView.vue'
+import CompletedOrdersView from './views/CompletedOrdersView.vue'
 import { listings, type Listing } from './data/items'
 import { useAuthStore } from './stores/auth'
 
@@ -19,9 +22,9 @@ const route = useRoute()
 const auth = useAuthStore()
 const pages: Record<string, string> = {
   'item-detail': 'detail', 'my-items': 'profile', 'order-create': 'exchange',
-  'order-detail': 'exchange', 'order-appoint': 'exchange', orders: 'exchange',
+  'order-detail': 'order-review', 'order-appoint': 'exchange', orders: 'exchange',
   'skill-hall': 'skills', 'skill-detail': 'skills', 'donation-apply': 'donate',
-  'donation-cert': 'donate', 'club-donation': 'club', 'credit-archive': 'profile',
+  'donation-cert': 'donate', 'club-donation': 'club', 'credit-archive': 'credit',
   'admin-stats': 'admin', 'admin-audit': 'admin-audit', activities: 'events',
   login: 'login', publish: 'publish', profile: 'profile', messages: 'messages',
   urgent: 'urgent', donate: 'donate',
@@ -29,7 +32,7 @@ const pages: Record<string, string> = {
 const destinations: Record<string, RouteLocationRaw> = {
   market: '/', login: '/login', publish: '/publish', profile: '/profile', messages: '/messages',
   skills: '/skills', donate: '/donate', urgent: '/urgent', events: '/activities', exchange: '/orders',
-  admin: '/admin/stats', 'admin-audit': '/admin/audit', club: '/club/donation',
+  admin: '/admin/stats', 'admin-audit': '/admin/audit', club: '/club/donation', credit: '/credit',
 }
 const page = computed(() => pages[String(route.name)] ?? 'market')
 const allItems = ref<Listing[]>([...listings])
@@ -121,11 +124,14 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
   <main id="main-content" class="page-root" :class="{ 'page-root-messages': page === 'messages' }">
     <LoginView v-if="page === 'login'" />
     <MarketplaceView v-else-if="page === 'market'" :items="allItems" :favorites="favorites" :search="search" @open="openDetail" @favorite="toggleFavorite" @chat="openChat" @publish="navigate('publish')" @switch="navigate" @clear-search="search = ''" />
-    <ProductDetailView v-else-if="page === 'detail'" :item="activeItem" :favorite="favorites.includes(activeItemId)" @back="navigate('market')" @favorite="toggleFavorite" @chat="openChat" @exchange="openExchange" />
+    <ProductDetailView v-else-if="page === 'detail'" :item="activeItem" :item-id="activeItemId" :favorite="favorites.includes(activeItemId)" @back="navigate('market')" @favorite="toggleFavorite" @chat="openChat" @exchange="openExchange" />
     <PublishView v-else-if="page === 'publish'" @back="navigate('market')" @published="publishItem" />
     <ProfileView v-else-if="page === 'profile'" :items="allItems" :favorites="favorites" @switch="navigate" @detail="openDetail" @favorite="toggleFavorite" @chat="openChat" @toast="showToast" />
     <MessagesView v-else-if="page === 'messages'" :items="allItems" :initial-item-id="messageTargetId" @back="navigate('market')" @detail="openDetail" @toast="showToast" />
-    <IdentityReviewView v-else-if="page === 'admin-audit' && auth.isAdmin" />
+    <AdminAuditView v-else-if="page === 'admin-audit' && auth.isAdmin" />
+    <CreditArchiveView v-else-if="page === 'credit'" />
+    <OrderReviewView v-else-if="page === 'order-review'" :order-id="Number(route.params.id)" />
+    <CompletedOrdersView v-else-if="route.name === 'orders'" />
     <div v-else-if="page === 'club'" class="container-wide identity-review">
       <section class="auth-panel"><h1>社团捐赠工作台</h1><p>{{ auth.user?.realName || auth.user?.username }}</p></section>
     </div>
