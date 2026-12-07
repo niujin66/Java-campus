@@ -14,3 +14,4 @@
 12. 权限边界：操作人仅取自 `SessionUser`；学生写操作须校验 `auth_status==1`；社团按 `club_id` 隔离；后台双校验 `role=admin`。
 13. 契约真源：接口以 `docs/03-设计/03-01_*概要设计_V1.5.docx` 第四章为准，表结构以 `sql/schema.sql`（17 表）为准，改前先 `@` 相关类。
 14. 工作区纪律：单会话单模块；未经允许禁止修改公共基类、`sql/schema.sql` 或他人负责模块文件。
+15. 上游同步：开工前先 `git fetch origin`，把 `origin/develop` 同步进本地再动共享文件（公共基类、`sql/schema.sql`、`ItemMapper.java/.xml`、`LoginInterceptor`/`CsrfFilter`/`SafeRedisHelper`、`AGENTS.md`）；模块做完尽快合入 `develop`，缩短分叉窗口；合并冲突当场解决，禁止留到最后一次性处理。
