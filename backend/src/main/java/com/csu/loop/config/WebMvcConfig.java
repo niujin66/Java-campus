@@ -27,22 +27,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 公开白名单真源在 LoginInterceptor，避免排除清单与其内部判定漂移
         registry.addInterceptor(loginInterceptor)
                 .addPathPatterns("/api/**")
-                .excludePathPatterns(
-                        "/api/login",
-                        "/api/health",
-                        "/api/item/search",
-                        "/api/item/detail",
-                        "/api/item/hot",
-                        "/api/item/categories",
-                        "/api/skill/list",
-                        "/api/review/list",
-                        "/api/activity/list",
-                        "/api/activity/detail",
-                        "/api/donation/verify",
-                        "/api/donation/verify/**"
-                );
+                .excludePathPatterns(LoginInterceptor.publicApiPathPatterns());
     }
 
     @Override

@@ -36,10 +36,61 @@
         id, owner_id, title, category_id, condition_level, trade_mode, expect_item, price, campus, trade_place, description, cover_url, status, view_count, is_deleted, create_time, update_time, listing_kind, urgent_until, batch_key, batch_pos, pickup_from, pickup_until, allow_skill, lock_kind, lock_ref_id
     </sql>
 
+    <!-- 物品检索列表出参显式映射（禁止 select *，禁止 map-underscore 隐式兜底） -->
+    <resultMap id="SummaryResultMap" type="com.csu.loop.vo.ItemSummaryVO">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="category_id" property="categoryId" jdbcType="BIGINT"/>
+        <result column="condition_level" property="conditionLevel" jdbcType="VARCHAR"/>
+        <result column="trade_mode" property="tradeMode" jdbcType="VARCHAR"/>
+        <result column="price" property="price" jdbcType="DECIMAL"/>
+        <result column="expect_item" property="expectItem" jdbcType="VARCHAR"/>
+        <result column="allow_skill" property="allowSkill" jdbcType="INTEGER"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="listing_kind" property="listingKind" jdbcType="VARCHAR"/>
+        <result column="urgent_until" property="urgentUntil" jdbcType="TIMESTAMP"/>
+        <result column="batch_key" property="batchKey" jdbcType="VARCHAR"/>
+        <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="owner_name" property="ownerName" jdbcType="VARCHAR"/>
+        <result column="owner_credit" property="ownerCredit" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Summary_Column_List">
+        i.id, i.title, i.category_id, i.condition_level, i.trade_mode, i.price,
+        i.expect_item, i.allow_skill, i.campus, i.listing_kind, i.urgent_until,
+        i.batch_key, i.view_count, i.create_time,
+        u.real_name AS owner_name, u.credit_score AS owner_credit
+    </sql>
+
     <select id="selectById" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM `item`
         WHERE id = #{id}
+    </select>
+
+    <!--
+      动态检索：仅筛选条件用 #{}；排序片段是全工程唯一允许的美元大括号动态替换，
+      取值口固定为 ItemSearchQuery.resolvedOrderBySql()（SortWhitelist 白名单），
+      白名单片段已各自自带 "i.id DESC / i.id ASC" 二级键，故此处不再追加。
+    -->
+    <select id="searchDynamic" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        <where>
+            i.is_deleted = 0 AND i.status = 1
+            <if test="q != null">
+                <if test="q.campus != null and q.campus != ''">AND i.campus = #{q.campus}</if>
+                <if test="q.categoryId != null">AND i.category_id = #{q.categoryId}</if>
+                <if test="q.tradeMode != null and q.tradeMode != ''">AND i.trade_mode = #{q.tradeMode}</if>
+                <if test="q.allowSkill != null">AND i.allow_skill = #{q.allowSkill}</if>
+                <if test="q.listingKind != null and q.listingKind != ''">AND i.listing_kind = #{q.listingKind}</if>
+                <if test="q.onlyActiveUrgent != null and q.onlyActiveUrgent">AND (i.listing_kind != 'wanted' OR i.urgent_until &gt;= NOW())</if>
+                <if test="q.keyword != null and q.keyword != ''">AND i.title LIKE CONCAT('%', #{q.keyword}, '%')</if>
+            </if>
+        </where>
+        ORDER BY ${orderBySql}
     </select>
 
     <insert id="insert" parameterType="com.csu.loop.entity.Item" useGeneratedKeys="true" keyProperty="id">
