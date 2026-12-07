@@ -20,6 +20,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.ZSetOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -31,6 +32,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -164,6 +166,11 @@ class CommonComponentsTest {
             public Boolean expire(String key, Duration timeout) {
                 throw new IllegalStateException("Redis connection refused");
             }
+
+            @Override
+            public <T> T execute(RedisScript<T> script, List<String> keys, Object... args) {
+                throw new IllegalStateException("Redis connection refused");
+            }
         };
     }
 
@@ -244,6 +251,22 @@ class CommonComponentsTest {
         assertDoesNotThrow(() -> brokenProvider.delete("k"));
         assertNull(brokenProvider.get("k"));
         assertTrue(brokenProvider.zRevRange("k", 0, 1).isEmpty());
+    }
+
+    /** 发码限流用的 Lua 脚本入口在 Redis 停机时同样只能返回 null，不能抛。 */
+    @Test
+    void safeRedisHelperEvalShouldDegradeWhenRedisStops() {
+        RedisScript<Long> script = RedisScript.of("return 1", Long.class);
+
+        SafeRedisHelper stopped = new SafeRedisHelper(providerOf(redisThatAlwaysFails()));
+        assertDoesNotThrow(() -> stopped.eval(script, List.of("verify:code:8204240101"), "arg"));
+        assertNull(stopped.eval(script, List.of("verify:code:8204240101"), "arg"),
+                "停机时应返回 null 让调用方识别 Redis 不可用");
+
+        assertNull(new SafeRedisHelper(providerOf(null)).eval(script, List.of("k")),
+                "无模板时应返回 null");
+        assertNull(new SafeRedisHelper(new StubObjectProvider(null, true)).eval(script, List.of("k")),
+                "provider 取用失败时应返回 null");
     }
 
     // ---------- 4. 日期、脱敏、编号与业务常量 ----------

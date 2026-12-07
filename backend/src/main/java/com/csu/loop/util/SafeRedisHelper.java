@@ -4,10 +4,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -93,6 +95,20 @@ public class SafeRedisHelper {
             redis.delete(key);
         } catch (Exception ex) {
             log.warn("Redis delete 失败已降级, key={}, err={}", key, ex.getMessage());
+        }
+    }
+
+    /**
+     * 执行 Lua 脚本（发码限流等原子操作）。
+     * A null result lets callers distinguish Redis unavailability from a script rejection.
+     */
+    public Long eval(RedisScript<Long> script, List<String> keys, String... arguments) {
+        try {
+            StringRedisTemplate redis = redis();
+            return redis == null ? null : redis.execute(script, keys, (Object[]) arguments);
+        } catch (Exception ex) {
+            log.warn("Redis script failed: {}", ex.getClass().getSimpleName());
+            return null;
         }
     }
 
