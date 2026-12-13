@@ -110,4 +110,12 @@
         WHERE id = #{id}
     </update>
 
+    <!-- ================= 模块（二）闲置物品发布与管理增量方法 ================= -->
+
+    <select id="selectCreditScoreById" resultType="java.lang.Integer">
+        SELECT credit_score
+        FROM `user`
+        WHERE id = #{id}
+    </select>
+
 </mapper>

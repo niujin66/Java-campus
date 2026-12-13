@@ -24,4 +24,12 @@ public interface UserMapper {
     int insert(User record);
 
     int updateById(User record);
+
+    /**
+     * 只取最新信用分（B03 发布前置校验）。
+     *
+     * <p>会话里的 {@link com.csu.loop.vo.SessionUser} 刻意不含 creditScore，
+     * 凡需要信用分一律回库查最新值，避免用旧会话快照放行。
+     */
+    Integer selectCreditScoreById(@Param("id") Long id);
 }

@@ -37,4 +37,24 @@
         WHERE id = #{id}
     </update>
 
+    <!-- ================= 模块（二）闲置物品发布与管理增量方法 ================= -->
+
+    <select id="selectVisibleById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `category`
+        WHERE id = #{id}
+          AND is_show = 1
+    </select>
+
+    <select id="selectVisibleByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `category`
+        WHERE is_show = 1
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY sort_no ASC, id ASC
+    </select>
+
 </mapper>

@@ -36,4 +36,23 @@
         WHERE id = #{id}
     </update>
 
+    <!-- ================= 模块（二）闲置物品发布与管理增量方法 ================= -->
+
+    <select id="selectByItemId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `item_image`
+        WHERE item_id = #{itemId}
+        ORDER BY sort_no ASC, id ASC
+    </select>
+
+    <select id="selectByItemIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `item_image`
+        WHERE item_id IN
+        <foreach collection="itemIds" item="itemId" open="(" separator="," close=")">
+            #{itemId}
+        </foreach>
+        ORDER BY item_id ASC, sort_no ASC, id ASC
+    </select>
+
 </mapper>
