@@ -48,4 +48,36 @@
         WHERE id = #{id}
     </update>
 
+    <!-- B32 我的通知分页：只按本人收件箱过滤，动态条件全部 #{} 绑定，排序固定倒序（对齐 idx_notify_user） -->
+    <select id="selectMyNotifies" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `notify`
+        WHERE user_id = #{userId}
+        <if test="notifyType != null">AND notify_type = #{notifyType}</if>
+        <if test="isRead != null">AND is_read = #{isRead}</if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <!-- B34 未读数：只统计本人未读 -->
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(id)
+        FROM `notify`
+        WHERE user_id = #{userId} AND is_read = 0
+    </select>
+
+    <!-- B33 单条已读：归属条件写在 WHERE 内，非本人/不存在时影响行数为 0（不额外泄露存在性） -->
+    <update id="markRead">
+        UPDATE `notify`
+        SET is_read = 1
+        WHERE id = #{id} AND user_id = #{userId}
+    </update>
+
+    <!-- X04 全部已读：可选按 notify_type 收窄，只更新本人未读行 -->
+    <update id="markAllRead">
+        UPDATE `notify`
+        SET is_read = 1
+        WHERE user_id = #{userId} AND is_read = 0
+        <if test="notifyType != null">AND notify_type = #{notifyType}</if>
+    </update>
+
 </mapper>

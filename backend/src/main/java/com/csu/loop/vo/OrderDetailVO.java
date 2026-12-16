@@ -9,6 +9,8 @@ public class OrderDetailVO extends OrderSummaryVO {
 
     private Long fromUserId;
     private Long toUserId;
+    /** 当前请求者在本单中的角色：from / to / provider / admin（前端按钮可见性只依赖它） */
+    private String actorRole;
     private LocalDateTime appointTime;
     private String appointPlace;
     private Integer appointVersion;
@@ -34,6 +36,14 @@ public class OrderDetailVO extends OrderSummaryVO {
 
     public void setToUserId(Long toUserId) {
         this.toUserId = toUserId;
+    }
+
+    public String getActorRole() {
+        return actorRole;
+    }
+
+    public void setActorRole(String actorRole) {
+        this.actorRole = actorRole;
     }
 
     public LocalDateTime getAppointTime() {

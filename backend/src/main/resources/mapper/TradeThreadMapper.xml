@@ -44,4 +44,53 @@
         WHERE id = #{id}
     </update>
 
+    <!-- X08/X09 会话复用：唯一键 uk_trade_thread(item_id, initiator_id, owner_id) -->
+    <select id="selectByUniqueKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `trade_thread`
+        WHERE item_id = #{itemId} AND initiator_id = #{initiatorId} AND owner_id = #{ownerId}
+    </select>
+
+    <!-- X08 我参与的会话：initiator_id 或 owner_id 命中（两个方向都有索引），倒序取最近活跃 -->
+    <select id="selectMine" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `trade_thread`
+        WHERE initiator_id = #{userId} OR owner_id = #{userId}
+        ORDER BY last_message_time DESC, id DESC
+    </select>
+
+    <!-- X09 报价版本推进（乐观锁 CAS） -->
+    <update id="updateQuotePointerConditionally">
+        UPDATE `trade_thread`
+        SET version = #{targetVersion},
+            latest_quote_id = #{latestQuoteId},
+            last_message_time = #{lastMessageTime}
+        WHERE id = #{id} AND version = #{expectedVersion}
+    </update>
+
+    <!-- X09 拒绝/撤回报价：当前报价指针清空（旧报价行保留），版本 +1 -->
+    <update id="clearQuotePointerConditionally">
+        UPDATE `trade_thread`
+        SET version = #{targetVersion},
+            latest_quote_id = NULL,
+            last_message_time = #{lastMessageTime}
+        WHERE id = #{id} AND version = #{expectedVersion}
+    </update>
+
+    <!-- X09 接受报价：回填正式单号（乐观锁 CAS） -->
+    <update id="updateOrderConditionally">
+        UPDATE `trade_thread`
+        SET version = #{targetVersion},
+            order_id = #{orderId},
+            last_message_time = #{lastMessageTime}
+        WHERE id = #{id} AND version = #{expectedVersion}
+    </update>
+
+    <!-- 文本消息只刷新最近消息时间 -->
+    <update id="touchLastMessage">
+        UPDATE `trade_thread`
+        SET last_message_time = #{lastMessageTime}
+        WHERE id = #{id}
+    </update>
+
 </mapper>

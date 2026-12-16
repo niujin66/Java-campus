@@ -90,6 +90,13 @@
         LIMIT 1
     </select>
 
+    <select id="selectByVerifyCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE verify_code = #{verifyCode}
+        LIMIT 1
+    </select>
+
     <select id="selectMyOrders" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM `exchange_order`
@@ -115,5 +122,26 @@
         SET service_progress = #{targetProgress}
         WHERE id = #{id} AND settlement = 'skill' AND service_progress = #{expectedProgress}
     </update>
+
+    <update id="updateAppointConditionally">
+        UPDATE `exchange_order`
+        SET appoint_time = #{appointTime},
+            appoint_place = #{appointPlace},
+            appoint_version = #{targetVersion},
+            verify_code = #{verifyCode},
+            verify_expires_at = #{verifyExpiresAt},
+            order_status = #{targetStatus}
+        WHERE id = #{id} AND order_status = #{expectedStatus} AND appoint_version = #{expectedVersion}
+    </update>
+
+    <select id="selectOverduePendingMeetOrders" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE order_status = #{pendingStatus}
+          AND appoint_time IS NOT NULL
+          AND appoint_time &lt; #{deadline}
+        ORDER BY appoint_time, id
+        LIMIT #{limit}
+    </select>
 
 </mapper>

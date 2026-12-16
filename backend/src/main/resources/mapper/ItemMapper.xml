@@ -95,4 +95,11 @@
         WHERE status = 2 AND lock_kind = 'order' AND lock_ref_id = #{orderId} AND is_deleted = 0
     </update>
 
+    <select id="selectByLockRef" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `item`
+        WHERE lock_kind = 'order' AND lock_ref_id = #{orderId} AND is_deleted = 0
+        ORDER BY id
+    </select>
+
 </mapper>

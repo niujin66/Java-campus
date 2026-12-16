@@ -54,4 +54,28 @@
         WHERE id = #{id}
     </update>
 
+    <!-- X09 消息幂等：thread_id + sender_id + request_key（对齐 uk_message_request） -->
+    <select id="selectByRequestKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `trade_message`
+        WHERE thread_id = #{threadId} AND sender_id = #{senderId} AND request_key = #{requestKey}
+    </select>
+
+    <!-- X08 会话历史：新→旧（PageHelper 分页，page=1 即最近一页；前端渲染前反转） -->
+    <select id="selectHistory" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `trade_message`
+        WHERE thread_id = #{threadId}
+        ORDER BY id DESC
+    </select>
+
+    <!-- X08 会话列表摘要：最近一条消息 -->
+    <select id="selectLatestByThread" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `trade_message`
+        WHERE thread_id = #{threadId}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
 </mapper>
