@@ -1,20 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import {
   AlertTriangle, ArrowDownToLine, ArrowLeft, ChevronRight, Eye, ExternalLink,
-  Loader2, MapPin, Package, RefreshCw, Trash2,
+  Loader2, MapPin, Package, Pencil, RefreshCw, Save, Trash2, X,
 } from 'lucide-vue-next'
 import { ApiError } from '../api/http'
 import {
   deleteItem,
+  fetchItemDetail,
   fetchMyItems,
   firstImage,
   formatDateTime,
   isUrgentActive,
+  ITEM_CATEGORY_TREE,
   ITEM_STATUS,
   itemStatusLabel,
   itemStatusTone,
   offShelfItem,
+  toIsoLocalDateTime,
+  updateItem,
+  type ItemListingKind,
+  type ItemTradeMode,
+  type ItemUpdateInput,
   type MyItemVO,
 } from '../api/item'
 
@@ -54,6 +61,69 @@ const pages = ref(0)
 const loading = ref(false)
 const error = ref('')
 const busyId = ref<number | null>(null)
+
+/* ------------------------------ B04 行内编辑 ------------------------------ */
+
+/** 编辑器里的当前值；与打开时的快照逐字段比对，只提交真正改动的字段。 */
+interface EditValues {
+  title: string
+  categoryId: number | null
+  tradeMode: ItemTradeMode
+  listingKind: ItemListingKind
+  conditionLevel: string
+  price: string
+  expectItem: string
+  description: string
+  campus: string
+  tradePlace: string
+  allowSkill: number
+  urgentUntil: string
+  pickupFrom: string
+  pickupUntil: string
+}
+
+const FIELD_LABELS: Record<keyof EditValues, string> = {
+  title: '标题',
+  categoryId: '分类',
+  tradeMode: '交易方式',
+  listingKind: '物品类型',
+  conditionLevel: '成色',
+  price: '价格',
+  expectItem: '期望交换物品',
+  description: '描述',
+  campus: '校区',
+  tradePlace: '面交地点',
+  allowSkill: '技能换物',
+  urgentUntil: '加急截止时间',
+  pickupFrom: '可自取起始时间',
+  pickupUntil: '可自取截止时间',
+}
+
+const categoryOptions = ITEM_CATEGORY_TREE.flatMap(parent =>
+  parent.children.map(child => ({ id: child.id, label: `${parent.name} / ${child.name}` })),
+)
+
+const editingId = ref<number | null>(null)
+const editLoading = ref(false)
+const saving = ref(false)
+const editError = ref('')
+const editSnapshot = ref('')
+const editForm = reactive<EditValues>({
+  title: '',
+  categoryId: null,
+  tradeMode: 'exchange',
+  listingKind: 'offer',
+  conditionLevel: '',
+  price: '',
+  expectItem: '',
+  description: '',
+  campus: '',
+  tradePlace: '',
+  allowSkill: 0,
+  urgentUntil: '',
+  pickupFrom: '',
+  pickupUntil: '',
+})
 
 const pendingAndOnSale = computed(
   () => items.value.filter(item => item.status === ITEM_STATUS.pending || item.status === ITEM_STATUS.onSale).length,
@@ -114,7 +184,7 @@ function canDelete(item: MyItemVO): boolean {
 }
 
 async function offShelf(item: MyItemVO) {
-  if (!window.confirm(`确认下架「${item.title}」？下架后广场不再展示，之后仍可编辑重新上架。`)) return
+  if (!window.confirm(`确认下架「${item.title}」？下架后广场不再展示；下架后仍可编辑，但本模块没有「重新上架」接口，编辑不会自动恢复在售。`)) return
   busyId.value = item.id
   try {
     await offShelfItem(item.id)
@@ -138,6 +208,149 @@ async function remove(item: MyItemVO) {
     emit('toast', cause instanceof ApiError || cause instanceof Error ? cause.message : '删除失败')
   } finally {
     busyId.value = null
+  }
+}
+
+function canEdit(item: MyItemVO): boolean {
+  // 与 ItemStateMachine 的 EDITABLE 一致：待审(0)、在售(1)、已下架(4)
+  return item.status === ITEM_STATUS.pending || item.status === ITEM_STATUS.onSale || item.status === ITEM_STATUS.offShelf
+}
+
+/** ISO-8601 / 后端时间串 → datetime-local 的 yyyy-MM-ddTHH:mm。 */
+function toLocalInput(value: string | null | undefined): string {
+  if (!value) return ''
+  return value.replace(' ', 'T').slice(0, 16)
+}
+
+function editCurrent(): EditValues {
+  return {
+    title: editForm.title.trim(),
+    categoryId: editForm.categoryId,
+    tradeMode: editForm.tradeMode,
+    listingKind: editForm.listingKind,
+    conditionLevel: editForm.conditionLevel.trim(),
+    price: editForm.price.trim(),
+    expectItem: editForm.expectItem.trim(),
+    description: editForm.description.trim(),
+    campus: editForm.campus.trim(),
+    tradePlace: editForm.tradePlace.trim(),
+    allowSkill: editForm.allowSkill,
+    urgentUntil: editForm.urgentUntil,
+    pickupFrom: editForm.pickupFrom,
+    pickupUntil: editForm.pickupUntil,
+  }
+}
+
+async function openEdit(item: MyItemVO) {
+  if (!canEdit(item)) {
+    emit('toast', '锁定中与已完成的物品不允许编辑')
+    return
+  }
+  editError.value = ''
+  editingId.value = item.id
+  editLoading.value = true
+  try {
+    // 列表 VO 没有 description，编辑前拉一次 B07 拿完整当前值，也顺便确认归属与可见性
+    const detail = await fetchItemDetail(item.id)
+    editForm.title = detail.title
+    editForm.categoryId = detail.categoryId
+    editForm.tradeMode = detail.tradeMode
+    editForm.listingKind = detail.listingKind
+    editForm.conditionLevel = detail.conditionLevel ?? ''
+    editForm.price = detail.price == null ? '' : String(detail.price)
+    editForm.expectItem = detail.expectItem ?? ''
+    editForm.description = detail.description ?? ''
+    editForm.campus = detail.campus ?? ''
+    editForm.tradePlace = detail.tradePlace ?? ''
+    editForm.allowSkill = detail.allowSkill === 1 ? 1 : 0
+    editForm.urgentUntil = toLocalInput(detail.urgentUntil)
+    editForm.pickupFrom = toLocalInput(detail.pickupFrom)
+    editForm.pickupUntil = toLocalInput(detail.pickupUntil)
+    editSnapshot.value = JSON.stringify(editCurrent())
+  } catch (cause) {
+    editingId.value = null
+    emit('toast', cause instanceof ApiError || cause instanceof Error ? cause.message : '读取详情失败')
+  } finally {
+    editLoading.value = false
+  }
+}
+
+function cancelEdit() {
+  editingId.value = null
+  editError.value = ''
+  editSnapshot.value = ''
+}
+
+/**
+ * 只提交与快照不同的字段。
+ *
+ * <p>B04 把 {@code null} 解释为「本次不改该项」，因此空值无法用来清空已有内容；
+ * 全量提交还会连带触发价格均价、加急窗口的复核，让「只想改描述」的请求被无关校验拦住。
+ */
+function buildPatch(): { patch: ItemUpdateInput; cleared: string[] } {
+  const base = JSON.parse(editSnapshot.value) as EditValues
+  const current = editCurrent()
+  const patch: ItemUpdateInput = { itemId: editingId.value as number }
+  const target = patch as unknown as Record<string, unknown>
+  const cleared: string[] = []
+  ;(Object.keys(current) as Array<keyof EditValues>).forEach(key => {
+    const value = current[key]
+    if (value === base[key]) return
+    if (value === '' || value === null) {
+      cleared.push(FIELD_LABELS[key])
+      return
+    }
+    if (key === 'price') {
+      const parsed = Number(value)
+      if (!Number.isFinite(parsed)) throw new Error('价格必须是数字')
+      target.price = parsed
+      return
+    }
+    if (key === 'urgentUntil' || key === 'pickupFrom' || key === 'pickupUntil') {
+      const iso = toIsoLocalDateTime(String(value))
+      if (!iso) throw new Error(`${FIELD_LABELS[key]}格式不正确`)
+      target[key] = iso
+      return
+    }
+    target[key] = value
+  })
+  return { patch, cleared }
+}
+
+async function saveEdit() {
+  editError.value = ''
+  if (editForm.tradeMode === 'consign' && !editForm.price.trim()) {
+    editError.value = '寄售必须填写大于 0 的价格'
+    return
+  }
+  if (editForm.listingKind === 'wanted' && !editForm.urgentUntil) {
+    editError.value = '加急求购必须填写晚于当前时间的加急截止时间'
+    return
+  }
+  let built: { patch: ItemUpdateInput; cleared: string[] }
+  try {
+    built = buildPatch()
+  } catch (cause) {
+    editError.value = cause instanceof Error ? cause.message : '参数有误'
+    return
+  }
+  const changedKeys = Object.keys(built.patch).filter(key => key !== 'itemId')
+  if (changedKeys.length === 0) {
+    editError.value = built.cleared.length
+      ? `B04 不接受清空字段，请直接填写新值：${built.cleared.join('、')}`
+      : '还没有修改任何字段'
+    return
+  }
+  saving.value = true
+  try {
+    await updateItem(built.patch)
+    emit('toast', built.cleared.length ? `已保存修改（留空未提交：${built.cleared.join('、')}）` : '已保存修改')
+    cancelEdit()
+    await load()
+  } catch (cause) {
+    editError.value = cause instanceof ApiError || cause instanceof Error ? cause.message : '保存失败'
+  } finally {
+    saving.value = false
   }
 }
 
@@ -232,6 +445,11 @@ function priceText(item: MyItemVO): string {
             <button class="btn-outline-blue" type="button" @click="emit('detail', item.id)"><Eye :size="15" /> 查看详情</button>
             <button
               class="btn-outline-blue" type="button"
+              :disabled="!canEdit(item) || busyId === item.id || saving"
+              @click="openEdit(item)"
+            ><Pencil :size="15" /> 编辑</button>
+            <button
+              class="btn-outline-blue" type="button"
               :disabled="!canOffShelf(item) || busyId === item.id"
               @click="offShelf(item)"
             ><ArrowDownToLine :size="15" /> 下架</button>
@@ -241,6 +459,77 @@ function priceText(item: MyItemVO): string {
               @click="remove(item)"
             ><Trash2 :size="15" /> 删除</button>
           </div>
+
+          <form v-if="editingId === item.id" class="my-edit-form" @submit.prevent="saveEdit">
+            <div v-if="editLoading" class="my-edit-loading"><Loader2 :size="16" /> 正在读取完整信息…</div>
+            <template v-else>
+              <label class="my-edit-full">标题 <span>*</span>
+                <input v-model="editForm.title" type="text" minlength="4" maxlength="40" required />
+                <small>4～40 字</small>
+              </label>
+              <label>物品分类 <span>*</span>
+                <select v-model="editForm.categoryId">
+                  <option v-for="option in categoryOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
+                </select>
+              </label>
+              <label>物品类型
+                <select v-model="editForm.listingKind">
+                  <option value="offer">出物</option>
+                  <option value="wanted">加急求购</option>
+                </select>
+              </label>
+              <label>流转方式
+                <select v-model="editForm.tradeMode">
+                  <option value="exchange">以物易物</option>
+                  <option value="consign">寄售</option>
+                </select>
+                <small>{{ editForm.tradeMode === 'consign' ? '价格必须大于 0，且不超过同类近 30 天均价 3 倍' : '换物不收钱，价格仅作参考' }}</small>
+              </label>
+              <label>参考价（元）
+                <input v-model="editForm.price" type="number" min="0" step="0.01" />
+              </label>
+              <label>物品品相
+                <select v-model="editForm.conditionLevel">
+                  <option value="">未填写</option>
+                  <option>全新未拆</option><option>九成新</option><option>八成新</option><option>七成新</option><option>状态良好</option>
+                </select>
+              </label>
+              <label v-if="editForm.listingKind === 'wanted'">加急截止时间 <span>*</span>
+                <input v-model="editForm.urgentUntil" type="datetime-local" />
+                <small>必须晚于当前时间</small>
+              </label>
+              <label>校区
+                <input v-model="editForm.campus" type="text" maxlength="30" />
+              </label>
+              <label>面交地点
+                <input v-model="editForm.tradePlace" type="text" maxlength="50" />
+              </label>
+              <label>可自取起始时间
+                <input v-model="editForm.pickupFrom" type="datetime-local" />
+              </label>
+              <label>可自取截止时间
+                <input v-model="editForm.pickupUntil" type="datetime-local" />
+              </label>
+              <label>技能换物
+                <select v-model.number="editForm.allowSkill">
+                  <option :value="0">不接受</option>
+                  <option :value="1">接受技能换物</option>
+                </select>
+              </label>
+              <label class="my-edit-full">期望交换物品
+                <input v-model="editForm.expectItem" type="text" maxlength="100" />
+              </label>
+              <label class="my-edit-full">描述
+                <textarea v-model="editForm.description" rows="3" maxlength="1000" />
+              </label>
+              <p class="my-edit-hint my-edit-full">只提交你改过的字段：B04 以「字段缺省=不改」为准，所以留空表示保持原值，无法用它清空已有内容；图片只能在发布时上传，本页不追加图片。</p>
+              <p v-if="editError" class="form-error my-edit-full" role="alert"><AlertTriangle :size="16" /> {{ editError }}</p>
+              <div class="my-edit-actions my-edit-full">
+                <button class="btn-blue" type="submit" :disabled="saving"><Save :size="15" /> {{ saving ? '保存中…' : '保存修改' }}</button>
+                <button class="btn-outline-blue" type="button" :disabled="saving" @click="cancelEdit"><X :size="15" /> 取消</button>
+              </div>
+            </template>
+          </form>
         </div>
       </article>
     </div>
@@ -308,11 +597,33 @@ function priceText(item: MyItemVO): string {
   border: 1px solid var(--purple-border); background: var(--purple-soft); color: var(--purple);
   border-radius: var(--radius-sm); padding: 9px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
 }
-.my-item-actions { display: flex; gap: 8px; margin-top: 3px; }
-.my-item-actions .btn-outline-blue { flex: 1; padding: 9px 6px; font-size: 12px; }
+.my-item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 3px; }
+.my-item-actions .btn-outline-blue { padding: 9px 6px; font-size: 12px; }
 .my-item-actions .btn-outline-blue.danger { color: var(--red); border-color: var(--red-border); }
 .my-item-actions .btn-outline-blue:disabled, .my-filter-row > button:disabled { opacity: .45; cursor: not-allowed; }
 .my-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 30px; font-size: 13px; color: var(--ink-muted); }
+.my-edit-form {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px;
+  margin-top: 6px; padding-top: 13px; border-top: 1px dashed var(--border);
+}
+.my-edit-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: var(--ink-secondary); }
+.my-edit-form label > span { color: var(--red); }
+.my-edit-form input, .my-edit-form select, .my-edit-form textarea {
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-card);
+  color: var(--ink-primary); padding: 8px 9px; font-size: 13px; font-weight: 400; font-family: inherit;
+}
+.my-edit-form textarea { resize: vertical; }
+.my-edit-form small { font-weight: 400; color: var(--ink-faint); }
+.my-edit-full { grid-column: 1 / -1; }
+.my-edit-hint { margin: 2px 0 0; font-size: 12px; font-weight: 400; color: var(--ink-muted); line-height: 1.6; }
+.my-edit-loading { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-muted); }
+.my-edit-actions { display: flex; gap: 8px; }
+.my-edit-actions .btn-blue, .my-edit-actions .btn-outline-blue {
+  display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; font-size: 13px;
+}
+@media (max-width: 560px) {
+  .my-edit-form { grid-template-columns: 1fr; }
+}
 @media (max-width: 640px) {
   .my-item-actions { flex-direction: column; }
 }
