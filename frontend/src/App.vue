@@ -7,6 +7,7 @@ import MessagesView from './views/MessagesView.vue'
 import MarketplaceView from './views/MarketplaceView.vue'
 import ProductDetailView from './views/ProductDetailView.vue'
 import PublishView from './views/PublishView.vue'
+import MyItemsView from './views/MyItemsView.vue'
 import CommunityView from './views/CommunityView.vue'
 import ProfileView from './views/ProfileView.vue'
 import LoginView from './views/LoginView.vue'
@@ -18,7 +19,7 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const pages: Record<string, string> = {
-  'item-detail': 'detail', 'my-items': 'profile', 'order-create': 'exchange',
+  'item-detail': 'detail', 'my-items': 'my-items', 'order-create': 'exchange',
   'order-detail': 'exchange', 'order-appoint': 'exchange', orders: 'exchange',
   'skill-hall': 'skills', 'skill-detail': 'skills', 'donation-apply': 'donate',
   'donation-cert': 'donate', 'club-donation': 'club', 'credit-archive': 'profile',
@@ -28,6 +29,7 @@ const pages: Record<string, string> = {
 }
 const destinations: Record<string, RouteLocationRaw> = {
   market: '/', login: '/login', publish: '/publish', profile: '/profile', messages: '/messages',
+  'my-items': '/my-items',
   skills: '/skills', donate: '/donate', urgent: '/urgent', events: '/activities', exchange: '/orders',
   admin: '/admin/stats', 'admin-audit': '/admin/audit', club: '/club/donation',
 }
@@ -100,12 +102,31 @@ function showToast(message: string) {
   toastTimer = setTimeout(() => { toast.value = '' }, 3400)
 }
 
-function publishItem(items: Listing[]) {
-  if (!auth.isVerifiedStudent) return
-  allItems.value = [...items, ...allItems.value]
-  navigate('market')
-  search.value = ''
-  showToast(`已发布 ${items.length} 件闲置（本地演示），可在广场查看`)
+/**
+ * B03 发布成功后的收尾：真实落库的物品是「待审核」状态，广场暂时看不到，
+ * 所以直接带用户去「我的闲置」查看，而不是伪造一张本地卡片塞进广场列表。
+ */
+function onPublished(count: number) {
+  navigate('my-items')
+  showToast(`已提交 ${count} 件闲置，审核通过后会在闲置广场展示`)
+}
+
+/** 「我的闲置」发出的数字 id 转成详情页需要的字符串 id。 */
+function openMyItem(id: number) {
+  openDetail(String(id))
+}
+
+/** 锁定中的物品直达对应业务单：order → 流转单详情，donation → 快捐通道。 */
+function openLockedOrder(payload: { kind: string; refId: number | null }) {
+  if (payload.kind === 'order' && payload.refId != null) {
+    void router.push({ name: 'order-detail', params: { id: payload.refId } })
+    return
+  }
+  if (payload.kind === 'donation') {
+    navigate('donate')
+    return
+  }
+  showToast('该物品已被流转单占用，可在流转记录中查看')
 }
 
 function searchAll(value: string) {
@@ -121,8 +142,9 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
   <main id="main-content" class="page-root" :class="{ 'page-root-messages': page === 'messages' }">
     <LoginView v-if="page === 'login'" />
     <MarketplaceView v-else-if="page === 'market'" :items="allItems" :favorites="favorites" :search="search" @open="openDetail" @favorite="toggleFavorite" @chat="openChat" @publish="navigate('publish')" @switch="navigate" @clear-search="search = ''" />
-    <ProductDetailView v-else-if="page === 'detail'" :item="activeItem" :favorite="favorites.includes(activeItemId)" @back="navigate('market')" @favorite="toggleFavorite" @chat="openChat" @exchange="openExchange" />
-    <PublishView v-else-if="page === 'publish'" @back="navigate('market')" @published="publishItem" />
+    <ProductDetailView v-else-if="page === 'detail'" :item-id="activeItemId" :fallback="activeItem" :favorite="favorites.includes(activeItemId)" @back="navigate('market')" @favorite="toggleFavorite" @chat="openChat" @exchange="openExchange" />
+    <PublishView v-else-if="page === 'publish'" @back="navigate('market')" @published="onPublished" />
+    <MyItemsView v-else-if="page === 'my-items'" @back="navigate('market')" @detail="openMyItem" @order="openLockedOrder" @toast="showToast" />
     <ProfileView v-else-if="page === 'profile'" :items="allItems" :favorites="favorites" @switch="navigate" @detail="openDetail" @favorite="toggleFavorite" @chat="openChat" @toast="showToast" />
     <MessagesView v-else-if="page === 'messages'" :items="allItems" :initial-item-id="messageTargetId" @back="navigate('market')" @detail="openDetail" @toast="showToast" />
     <IdentityReviewView v-else-if="page === 'admin-audit' && auth.isAdmin" />
