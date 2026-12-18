@@ -13,4 +13,13 @@ public interface NotifyMapper {
     int insert(Notify record);
 
     int updateById(Notify record);
+
+    /** 按发起人与幂等键查询邀约通知 */
+    Notify selectBySenderAndRequestKey(@Param("senderId") Long senderId,
+                                       @Param("requestKey") String requestKey);
+
+    /** 仅受邀人可将待处理邀约更新为 accept / decline，并标记已读 */
+    int updateDecisionIfPending(@Param("id") Long id,
+                                @Param("userId") Long userId,
+                                @Param("decision") String decision);
 }
