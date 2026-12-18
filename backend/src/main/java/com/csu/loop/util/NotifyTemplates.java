@@ -18,6 +18,10 @@ public final class NotifyTemplates {
 
     /** notify.notify_type：交易/流转类通知 */
     public static final String TYPE_ORDER = "order";
+    /** notify.notify_type：审核类通知（含捐赠审核等） */
+    public static final String TYPE_AUDIT = "audit";
+    /** notify.notify_type：系统类通知（含技能互换邀约/答复等） */
+    public static final String TYPE_SYSTEM = "system";
 
     /** notify.title 上限（varchar(100)） */
     public static final int TITLE_MAX_LENGTH = 100;
@@ -113,16 +117,68 @@ public final class NotifyTemplates {
         return order(toUserId, senderId, orderId, "会话报价已被接受", content, null);
     }
 
+    /** X16 技能邀约答复：通知原邀约发起方。 */
+    public static Notify skillInviteResponded(Long toUserId, Long responderId, Long skillId,
+                                             String skillName, String decision) {
+        boolean accepted = "accept".equals(decision);
+        String title = accepted ? "技能互换邀约已被接受" : "技能互换邀约已被婉拒";
+        String name = (skillName == null || skillName.isBlank()) ? "技能" : skillName;
+        String content = "对方已" + (accepted ? "接受" : "婉拒") + "你关于「" + name + "」的技能互换邀约。";
+        Notify notify = new Notify();
+        notify.setUserId(toUserId);
+        notify.setSenderId(responderId);
+        notify.setTitle(title);
+        notify.setContent(content);
+        notify.setNotifyType(TYPE_SYSTEM);
+        notify.setIsRead(UNREAD);
+        notify.setRefId(skillId);
+        notify.setRequestKey(null);
+        normalize(notify);
+        return notify;
+    }
+
+    /** B18 捐赠申请提交：通知接收社团。 */
+    public static Notify donationApplied(Long clubId, Long donorId, Long donationId,
+                                         String itemTitle, int declaredQty) {
+        String content = "收到同学提交的闲置捐赠申请：物品「" + safeItemTitle(itemTitle)
+                + "」，申报数量 " + declaredQty + "，请尽快审核并核验实物。";
+        return typed(clubId, donorId, TYPE_AUDIT, donationId, "收到新的捐赠申请", content, null);
+    }
+
+    /** B20 捐赠审核结果：通知捐赠人。 */
+    public static Notify donationAudited(Long donorId, Long clubId, Long donationId,
+                                         boolean pass, String itemTitle, Integer receivedQty,
+                                         String certificateNo, String remark) {
+        String title = pass ? "捐赠申请已审核通过" : "捐赠申请未通过";
+        String content;
+        if (pass) {
+            content = "你捐赠的「" + safeItemTitle(itemTitle) + "」已通过社团核验，实收数量 "
+                    + (receivedQty == null ? 1 : receivedQty) + "，电子凭证号 "
+                    + (certificateNo == null ? "" : certificateNo) + "。";
+        } else {
+            content = "你捐赠的「" + safeItemTitle(itemTitle) + "」未通过审核，原因："
+                    + (remark == null || remark.isBlank() ? "未说明" : remark) + "。物品占用已释放。";
+        }
+        Notify notify = typed(donorId, clubId, TYPE_AUDIT, donationId, title, content, null);
+        notify.setDecision(pass ? "accept" : "decline");
+        return notify;
+    }
+
     private static Notify order(Long toUserId, Long senderId, Long orderId, String title, String content,
                                String requestKey) {
+        return typed(toUserId, senderId, TYPE_ORDER, orderId, title, content, requestKey);
+    }
+
+    private static Notify typed(Long toUserId, Long senderId, String notifyType, Long refId,
+                               String title, String content, String requestKey) {
         Notify notify = new Notify();
         notify.setUserId(toUserId);
         notify.setSenderId(senderId);
         notify.setTitle(title);
         notify.setContent(content);
-        notify.setNotifyType(TYPE_ORDER);
+        notify.setNotifyType(notifyType);
         notify.setIsRead(UNREAD);
-        notify.setRefId(orderId);
+        notify.setRefId(refId);
         notify.setRequestKey(requestKey);
         normalize(notify);
         return notify;

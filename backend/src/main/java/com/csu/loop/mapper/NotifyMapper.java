@@ -37,4 +37,17 @@ public interface NotifyMapper {
      * X04 全部已读：可选按 notify_type 收窄，返回本次实际更新行数
      */
     int markAllRead(@Param("userId") Long userId, @Param("notifyType") String notifyType);
+
+    /**
+     * B17 按发送人与请求键查重，对齐唯一键 uk_invite_request(sender_id, request_key)
+     */
+    Notify selectBySenderAndRequestKey(@Param("senderId") Long senderId, @Param("requestKey") String requestKey);
+
+    /**
+     * X16 条件更新技能邀约决定并标为已读（仅当受邀人是当前用户且 decision 为 pending 时生效）
+     */
+    int updateDecisionConditionally(@Param("id") Long id,
+                                    @Param("userId") Long userId,
+                                    @Param("expectedDecision") String expectedDecision,
+                                    @Param("targetDecision") String targetDecision);
 }

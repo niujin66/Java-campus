@@ -32,4 +32,7 @@ public interface UserMapper {
      * 凡需要信用分一律回库查最新值，避免用旧会话快照放行。
      */
     Integer selectCreditScoreById(@Param("id") Long id);
+
+    /** 查询在用公益社团列表（脱敏，供 B18 捐赠申请选择接收社团） */
+    List<User> selectActiveClubs();
 }

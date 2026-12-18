@@ -118,4 +118,11 @@
         WHERE id = #{id}
     </select>
 
+    <select id="selectActiveClubs" resultMap="BaseResultMap">
+        SELECT id, username, real_name, role, campus, status
+        FROM `user`
+        WHERE role = 'club' AND status = 1
+        ORDER BY id ASC
+    </select>
+
 </mapper>

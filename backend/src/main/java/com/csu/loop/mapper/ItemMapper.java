@@ -149,4 +149,17 @@ public interface ItemMapper {
      * 按持锁归属回查本单实际锁定的物品（只读，供 B13 详情装配 lockedItems）
      */
     List<Item> selectByLockRef(@Param("orderId") Long orderId);
+
+    /* ================= 模块（五）闲置快捐通道条件锁与解锁 ================= */
+
+    /** B18 捐赠申请占用物品（lock_kind = 'donation'） */
+    int lockItemByDonation(@Param("itemId") Long itemId,
+                           @Param("ownerId") Long ownerId,
+                           @Param("donationId") Long donationId);
+
+    /** B20 审核驳回释放原捐赠占用 */
+    int unlockItemByDonation(@Param("itemId") Long itemId, @Param("donationId") Long donationId);
+
+    /** B20 审核通过核销捐赠物品（status = 3 并清空锁字段） */
+    int finishItemByDonation(@Param("donationId") Long donationId);
 }

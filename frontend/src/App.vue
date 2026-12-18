@@ -12,6 +12,11 @@ import MyItemsView from './views/MyItemsView.vue'
 import OrderCreateView from './views/OrderCreateView.vue'
 import OrderDetailView from './views/OrderDetailView.vue'
 import OrderAppointView from './views/OrderAppointView.vue'
+import SkillHallView from './views/SkillHallView.vue'
+import SkillDetailView from './views/SkillDetailView.vue'
+import DonationApplyView from './views/DonationApplyView.vue'
+import ClubDonationView from './views/ClubDonationView.vue'
+import DonationCertView from './views/DonationCertView.vue'
 import CommunityView from './views/CommunityView.vue'
 import ProfileView from './views/ProfileView.vue'
 import LoginView from './views/LoginView.vue'
@@ -28,11 +33,11 @@ const pages: Record<string, string> = {
   search: 'search',
   'item-detail': 'detail', 'my-items': 'my-items', 'order-create': 'order-create-view',
   'order-detail': 'order-detail-view', 'order-appoint': 'order-appoint-view', orders: 'exchange',
-  'skill-hall': 'skills', 'skill-detail': 'skills', 'donation-apply': 'donate',
-  'donation-cert': 'donate', 'club-donation': 'club', 'credit-archive': 'profile',
+  'skill-hall': 'skill-hall', 'skill-detail': 'skill-detail', 'donation-apply': 'donation-apply',
+  'donation-cert': 'donation-cert', 'club-donation': 'club', 'credit-archive': 'profile',
   'admin-stats': 'admin', 'admin-audit': 'admin-audit', activities: 'events',
   login: 'login', publish: 'publish', profile: 'profile', messages: 'messages',
-  urgent: 'urgent', donate: 'donate',
+  urgent: 'urgent', donate: 'donation-apply',
 }
 const destinations: Record<string, RouteLocationRaw> = {
   market: '/', login: '/login', publish: '/publish', profile: '/profile', messages: '/messages',
@@ -41,6 +46,11 @@ const destinations: Record<string, RouteLocationRaw> = {
   admin: '/admin/stats', 'admin-audit': '/admin/audit', club: '/club/donation',
 }
 const page = computed(() => pages[String(route.name)] ?? 'market')
+const headerActive = computed(() => {
+  if (page.value === 'skill-hall' || page.value === 'skill-detail') return 'skills'
+  if (page.value === 'donation-apply' || page.value === 'donation-cert') return 'donate'
+  return page.value
+})
 const allItems = ref<Listing[]>([...listings])
 const search = ref('')
 const activeItemId = computed(() => String(route.params.id ?? route.params.itemId ?? ''))
@@ -209,7 +219,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
 </script>
 
 <template>
-  <SiteHeader v-if="page !== 'login'" :active="page" :search-value="search" :favorite-count="favorites.length" :unread-count="unreadCount" @navigate="navigate" @search="searchAll" @chat="openChat()" @notifications="toggleNotifications" />
+  <SiteHeader v-if="page !== 'login'" :active="headerActive" :search-value="search" :favorite-count="favorites.length" :unread-count="unreadCount" @navigate="navigate" @search="searchAll" @chat="openChat()" @notifications="toggleNotifications" />
   <main id="main-content" class="page-root" :class="{ 'page-root-messages': page === 'messages' }">
     <LoginView v-if="page === 'login'" />
     <MarketplaceView v-else-if="page === 'market'" :items="allItems" :favorites="favorites" :search="search" @open="openDetail" @favorite="toggleFavorite" @chat="openChat" @publish="navigate('publish')" @switch="navigate" @clear-search="search = ''" />
@@ -223,9 +233,11 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
     <ProfileView v-else-if="page === 'profile'" :items="allItems" :favorites="favorites" @switch="navigate" @detail="openDetail" @favorite="toggleFavorite" @chat="openChat" @toast="showToast" />
     <MessagesView v-else-if="page === 'messages'" :items="allItems" :initial-item-id="messageTargetId" @back="navigate('market')" @detail="openDetail" @toast="showToast" @unread="unreadCount = $event" @open-order="openOrder" />
     <IdentityReviewView v-else-if="page === 'admin-audit' && auth.isAdmin" />
-    <div v-else-if="page === 'club'" class="container-wide identity-review">
-      <section class="auth-panel"><h1>社团捐赠工作台</h1><p>{{ auth.user?.realName || auth.user?.username }}</p></section>
-    </div>
+    <SkillHallView v-else-if="page === 'skill-hall'" @back="navigate('market')" @toast="showToast" />
+    <SkillDetailView v-else-if="page === 'skill-detail'" :skill-id="String(route.params.id ?? '')" @back="navigate('skills')" @toast="showToast" />
+    <DonationApplyView v-else-if="page === 'donation-apply'" :item-id="String(route.params.itemId ?? '')" @back="navigate('market')" @toast="showToast" />
+    <DonationCertView v-else-if="page === 'donation-cert'" :donation-id="String(route.params.id ?? '')" @back="navigate('donate')" />
+    <ClubDonationView v-else-if="page === 'club' && (auth.isClub || auth.isAdmin)" @toast="showToast" />
     <CommunityView v-else :kind="page" :items="allItems" :favorites="favorites" @switch="navigate" @detail="openDetail" @favorite="toggleFavorite" @chat="openChat" @toast="showToast" />
   </main>
 

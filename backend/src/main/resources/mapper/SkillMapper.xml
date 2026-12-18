@@ -44,4 +44,33 @@
         WHERE id = #{id}
     </update>
 
+    <select id="countActiveByUserAndType" resultType="int">
+        SELECT COUNT(id)
+        FROM `skill`
+        WHERE user_id = #{userId}
+          AND skill_type = #{skillType}
+          AND status = 1
+    </select>
+
+    <select id="selectActivePage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `skill`
+        WHERE status = 1
+        <if test="skillType != null">
+            AND skill_type = #{skillType}
+        </if>
+        <if test="keywordPattern != null and keywordPattern != ''">
+            AND (skill_name LIKE #{keywordPattern} OR expect_skill LIKE #{keywordPattern} OR description LIKE #{keywordPattern})
+        </if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectActiveByUser" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `skill`
+        WHERE user_id = #{userId}
+          AND status = 1
+        ORDER BY id DESC
+    </select>
+
 </mapper>

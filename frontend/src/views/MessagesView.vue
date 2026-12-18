@@ -17,6 +17,7 @@ import {
   toRealItemId, unreadBadgeText,
 } from '../lib/messages'
 import { useAuthStore } from '../stores/auth'
+import { respondSkillInvite } from '../api/skill'
 
 /**
  * UI 15 独立消息与交易报价中心（B32～B34 / X04 / X08 / X09）。
@@ -308,6 +309,26 @@ const activeNotifyOrderId = computed(() => {
   if (!notify || notify.notifyType !== 'order' || notify.refId === null) return null
   return notify.refId
 })
+const respondingInvite = ref(false)
+
+async function handleInviteDecision(notify: NotifyItem, decision: 'accept' | 'decline') {
+  if (respondingInvite.value) return
+  respondingInvite.value = true
+  try {
+    const res = await respondSkillInvite(notify.notifyId, decision)
+    const wasUnread = notify.isRead === 0
+    notifies.value = notifies.value.map(item =>
+      item.notifyId === notify.notifyId ? { ...item, decision: res.decision, isRead: 1 } : item)
+    if (wasUnread) {
+      syncUnread(Math.max(0, unreadCount.value - 1))
+    }
+    emit('toast', decision === 'accept' ? '已接受技能互换邀约，已通知对方' : '已婉拒该技能邀约')
+  } catch (error) {
+    emit('toast', describeConversationError(error).text)
+  } finally {
+    respondingInvite.value = false
+  }
+}
 
 async function loadUnreadCount() {
   try {
@@ -594,6 +615,10 @@ const historyHint = CONVERSATION_UNREAD_HINT
           <div class="notify-body">
             <p>{{ activeNotify.content }}</p>
             <p v-if="activeNotify.decision" class="notify-decision">处理结论：{{ activeNotify.decision }}</p>
+            <div v-if="activeNotify.decision === 'pending'" class="quote-actions" style="margin-top: 12px;">
+              <button type="button" class="btn-blue" :disabled="respondingInvite" @click="handleInviteDecision(activeNotify, 'accept')">接受技能邀约</button>
+              <button type="button" class="btn-outline-blue" :disabled="respondingInvite" @click="handleInviteDecision(activeNotify, 'decline')">婉拒邀约</button>
+            </div>
             <p class="notify-meta">通知编号 #{{ activeNotify.notifyId }} · 关联业务编号 {{ activeNotify.refId ?? '无' }}</p>
           </div>
         </div>

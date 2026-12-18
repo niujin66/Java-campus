@@ -58,4 +58,57 @@
         WHERE id = #{id}
     </update>
 
+    <select id="selectListByScope" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `donation`
+        <where>
+            <if test="clubId != null">AND club_id = #{clubId}</if>
+            <if test="donorId != null">AND donor_id = #{donorId}</if>
+            <if test="auditStatus != null">AND audit_status = #{auditStatus}</if>
+        </where>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectByVerifyToken" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `donation`
+        WHERE verify_token = #{verifyToken}
+        LIMIT 1
+    </select>
+
+    <update id="updateAuditConditionally">
+        UPDATE `donation`
+        SET audit_status = #{targetStatus},
+            audit_user = #{auditUser},
+            audit_time = #{auditTime},
+            audit_remark = #{auditRemark},
+            received_qty = #{receivedQty},
+            certificate_no = #{certificateNo},
+            verify_token = #{verifyToken}
+        WHERE id = #{id}
+          AND club_id = #{clubId}
+          AND audit_status = #{expectedStatus}
+    </update>
+
+    <update id="updateDistributionConditionally">
+        UPDATE `donation`
+        SET distributed_qty = #{distributedTotal},
+            distributed_at = #{distributedAt},
+            distribution_log = #{distributionLog}
+        WHERE id = #{id}
+          AND club_id = #{clubId}
+          AND audit_status = 1
+          AND distributed_qty = #{expectedTotal}
+    </update>
+
+    <select id="selectLedgerRows" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `donation`
+        WHERE audit_status = 1
+        <if test="clubId != null">AND club_id = #{clubId}</if>
+        <if test="startTime != null">AND audit_time &gt;= #{startTime}</if>
+        <if test="endTime != null">AND audit_time &lt;= #{endTime}</if>
+        ORDER BY audit_time DESC, id DESC
+    </select>
+
 </mapper>

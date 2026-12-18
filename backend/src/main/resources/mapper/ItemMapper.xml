@@ -479,4 +479,24 @@
         ORDER BY id
     </select>
 
+    <!-- ================= 模块（五）闲置快捐通道条件锁与解锁 ================= -->
+
+    <update id="lockItemByDonation">
+        UPDATE `item`
+        SET status = 2, lock_kind = 'donation', lock_ref_id = #{donationId}, update_time = NOW()
+        WHERE id = #{itemId} AND owner_id = #{ownerId} AND status = 1 AND is_deleted = 0 AND lock_kind IS NULL
+    </update>
+
+    <update id="unlockItemByDonation">
+        UPDATE `item`
+        SET status = 1, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE id = #{itemId} AND status = 2 AND lock_kind = 'donation' AND lock_ref_id = #{donationId} AND is_deleted = 0
+    </update>
+
+    <update id="finishItemByDonation">
+        UPDATE `item`
+        SET status = 3, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE status = 2 AND lock_kind = 'donation' AND lock_ref_id = #{donationId} AND is_deleted = 0
+    </update>
+
 </mapper>

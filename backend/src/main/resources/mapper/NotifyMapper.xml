@@ -80,4 +80,22 @@
         <if test="notifyType != null">AND notify_type = #{notifyType}</if>
     </update>
 
+    <!-- B17 技能邀约幂等查重（uk_invite_request） -->
+    <select id="selectBySenderAndRequestKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `notify`
+        WHERE sender_id = #{senderId} AND request_key = #{requestKey}
+        LIMIT 1
+    </select>
+
+    <!-- X16 答复技能邀约条件更新：归属与原状态同时校验 -->
+    <update id="updateDecisionConditionally">
+        UPDATE `notify`
+        SET decision = #{targetDecision},
+            is_read = 1
+        WHERE id = #{id}
+          AND user_id = #{userId}
+          AND decision = #{expectedDecision}
+    </update>
+
 </mapper>
