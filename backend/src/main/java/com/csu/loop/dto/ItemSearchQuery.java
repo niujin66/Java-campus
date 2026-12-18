@@ -20,9 +20,13 @@ public class ItemSearchQuery extends PageQuery {
     private Integer allowSkill;
     /** offer 出物 / wanted 加急收。 */
     private String listingKind;
-    /** 仅看加急未过期的求购。 */
-    private Boolean onlyActiveUrgent;
-    /** 标题模糊关键字。 */
+    /** 仅看尚未过期的加急物品；false/null 不追加该条件。 */
+    private Boolean urgent;
+    /** 成色精确筛选（可选，沿用发布页的成色取值）。 */
+    private String conditionLevel;
+    /** 批量发布时的批次标识；传入后额外汇总同批次仍在售的余量。 */
+    private String batchKey;
+    /** 标题/描述模糊关键字。 */
     private String keyword;
     /** 排序键，仅接受 latest / hot / price_asc，空值按 latest。 */
     private String sort;
@@ -74,12 +78,28 @@ public class ItemSearchQuery extends PageQuery {
         this.listingKind = listingKind;
     }
 
-    public Boolean getOnlyActiveUrgent() {
-        return onlyActiveUrgent;
+    public Boolean getUrgent() {
+        return urgent;
     }
 
-    public void setOnlyActiveUrgent(Boolean onlyActiveUrgent) {
-        this.onlyActiveUrgent = onlyActiveUrgent;
+    public void setUrgent(Boolean urgent) {
+        this.urgent = urgent;
+    }
+
+    public String getConditionLevel() {
+        return conditionLevel;
+    }
+
+    public void setConditionLevel(String conditionLevel) {
+        this.conditionLevel = conditionLevel;
+    }
+
+    public String getBatchKey() {
+        return batchKey;
+    }
+
+    public void setBatchKey(String batchKey) {
+        this.batchKey = batchKey;
     }
 
     public String getKeyword() {

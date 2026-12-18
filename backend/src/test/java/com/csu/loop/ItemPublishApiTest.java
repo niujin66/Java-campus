@@ -1065,7 +1065,8 @@ class ItemPublishRealDbTest {
     private List<Long> homeIds(String keyword) {
         ItemSearchQuery query = new ItemSearchQuery();
         query.setKeyword(keyword);
-        return itemMapper.searchDynamic(query, query.resolvedOrderBySql()).stream()
+        // 与 B27 新签名对齐：本用例标题不含 % / _，直接以关键字作为 LIKE 模式。
+        return itemMapper.searchDynamic(query, keyword.trim(), null, 0L, 100, query.resolvedOrderBySql()).stream()
                 .map(ItemSummaryVO::getId).toList();
     }
 

@@ -20,9 +20,15 @@ public class ItemSummaryVO {
     private String expectItem;
     private Integer allowSkill;
     private String campus;
+    /** 列表卡片封面；与 detail 的首图口径一致。 */
+    private String coverUrl;
+    /** 当前仍在售（1 在售）。 */
+    private Integer status;
     private String listingKind;
     private LocalDateTime urgentUntil;
     private String batchKey;
+    /** 同批仍在售且未删除的可得余量；无批次时为 null。 */
+    private Integer batchRemaining;
     private Integer viewCount;
     private LocalDateTime createTime;
     private String ownerName;
@@ -100,6 +106,22 @@ public class ItemSummaryVO {
         this.campus = campus;
     }
 
+    public String getCoverUrl() {
+        return coverUrl;
+    }
+
+    public void setCoverUrl(String coverUrl) {
+        this.coverUrl = coverUrl;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
+    }
+
     public String getListingKind() {
         return listingKind;
     }
@@ -122,6 +144,14 @@ public class ItemSummaryVO {
 
     public void setBatchKey(String batchKey) {
         this.batchKey = batchKey;
+    }
+
+    public Integer getBatchRemaining() {
+        return batchRemaining;
+    }
+
+    public void setBatchRemaining(Integer batchRemaining) {
+        this.batchRemaining = batchRemaining;
     }
 
     public Integer getViewCount() {
@@ -168,9 +198,12 @@ public class ItemSummaryVO {
                 "expectItem=" + expectItem + ", " +
                 "allowSkill=" + allowSkill + ", " +
                 "campus=" + campus + ", " +
+                "coverUrl=" + coverUrl + ", " +
+                "status=" + status + ", " +
                 "listingKind=" + listingKind + ", " +
                 "urgentUntil=" + urgentUntil + ", " +
                 "batchKey=" + batchKey + ", " +
+                "batchRemaining=" + batchRemaining + ", " +
                 "viewCount=" + viewCount + ", " +
                 "createTime=" + createTime + ", " +
                 "ownerName=" + ownerName + ", " +

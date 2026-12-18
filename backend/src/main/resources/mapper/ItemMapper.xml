@@ -47,9 +47,12 @@
         <result column="expect_item" property="expectItem" jdbcType="VARCHAR"/>
         <result column="allow_skill" property="allowSkill" jdbcType="INTEGER"/>
         <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="cover_url" property="coverUrl" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
         <result column="listing_kind" property="listingKind" jdbcType="VARCHAR"/>
         <result column="urgent_until" property="urgentUntil" jdbcType="TIMESTAMP"/>
         <result column="batch_key" property="batchKey" jdbcType="VARCHAR"/>
+        <result column="batch_remaining" property="batchRemaining" jdbcType="INTEGER"/>
         <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
         <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
         <result column="owner_name" property="ownerName" jdbcType="VARCHAR"/>
@@ -58,9 +61,16 @@
 
     <sql id="Summary_Column_List">
         i.id, i.title, i.category_id, i.condition_level, i.trade_mode, i.price,
-        i.expect_item, i.allow_skill, i.campus, i.listing_kind, i.urgent_until,
-        i.batch_key, i.view_count, i.create_time,
-        u.real_name AS owner_name, u.credit_score AS owner_credit
+        i.expect_item, i.allow_skill, i.campus, i.cover_url, i.status,
+        i.listing_kind, i.urgent_until, i.batch_key, i.view_count, i.create_time,
+        u.real_name AS owner_name, u.credit_score AS owner_credit,
+        CASE WHEN i.batch_key IS NULL THEN NULL
+             ELSE (SELECT COUNT(*)
+                   FROM `item` b
+                   WHERE b.batch_key = i.batch_key
+                     AND b.status = 1
+                     AND b.is_deleted = 0)
+        END AS batch_remaining
     </sql>
 
     <select id="selectById" resultMap="BaseResultMap">
@@ -70,27 +80,103 @@
     </select>
 
     <!--
-      动态检索：仅筛选条件用 #{}；排序片段是全工程唯一允许的美元大括号动态替换，
+      B27 公共可见性：正常列表固定 status=1 AND is_deleted=0；
+      过期加急求购（wanted 且 urgent_until 已过）无条件退出公开队列，仍在售出物（offer）不受此基础子句影响。
+    -->
+    <sql id="Search_Base">
+        i.is_deleted = 0
+        AND i.status = 1
+        AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+    </sql>
+
+    <!--
+      动态检索公共过滤片段。所有来自请求的筛选值都必须走 #{}；
+      关键字用已转义的 keywordPattern，% / _ / 反斜杠均按字面匹配。
+    -->
+    <sql id="Search_Filter">
+        <include refid="Search_Base"/>
+
+        <if test="q.campus != null and q.campus != ''">
+            AND i.campus = #{q.campus}
+        </if>
+        <if test="q.tradeMode != null and q.tradeMode != ''">
+            AND i.trade_mode = #{q.tradeMode}
+        </if>
+        <if test="q.allowSkill != null">
+            AND i.allow_skill = #{q.allowSkill}
+        </if>
+        <if test="q.listingKind != null and q.listingKind != ''">
+            AND i.listing_kind = #{q.listingKind}
+        </if>
+        <if test="q.urgent != null and q.urgent">
+            AND i.urgent_until &gt;= NOW()
+        </if>
+        <if test='q.listingKind == "wanted"'>
+            AND i.urgent_until &gt;= NOW()
+        </if>
+        <if test="q.conditionLevel != null and q.conditionLevel != ''">
+            AND i.condition_level = #{q.conditionLevel}
+        </if>
+        <if test="q.batchKey != null and q.batchKey != ''">
+            AND i.batch_key = #{q.batchKey}
+        </if>
+        <if test="keywordPattern != null and keywordPattern != ''">
+            AND (
+                i.title LIKE CONCAT('%', #{keywordPattern}, '%') ESCAPE '\\'
+                OR i.description LIKE CONCAT('%', #{keywordPattern}, '%') ESCAPE '\\'
+            )
+        </if>
+        <if test="q.categoryId != null">
+            <choose>
+                <when test="categoryIds != null and categoryIds.size() > 0">
+                    AND i.category_id IN
+                    <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">
+                        #{cid}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <!--
+      动态检索：筛选条件全部 #{}；排序片段是全工程唯一允许的美元大括号动态替换，
       取值口固定为 ItemSearchQuery.resolvedOrderBySql()（SortWhitelist 白名单），
       白名单片段已各自自带 "i.id DESC / i.id ASC" 二级键，故此处不再追加。
+      分页在 SQL 中完成，禁止 Java 内存分页。
     -->
     <select id="searchDynamic" resultMap="SummaryResultMap">
         SELECT <include refid="Summary_Column_List"/>
         FROM `item` i
         JOIN `user` u ON i.owner_id = u.id
-        <where>
-            i.is_deleted = 0 AND i.status = 1
-            <if test="q != null">
-                <if test="q.campus != null and q.campus != ''">AND i.campus = #{q.campus}</if>
-                <if test="q.categoryId != null">AND i.category_id = #{q.categoryId}</if>
-                <if test="q.tradeMode != null and q.tradeMode != ''">AND i.trade_mode = #{q.tradeMode}</if>
-                <if test="q.allowSkill != null">AND i.allow_skill = #{q.allowSkill}</if>
-                <if test="q.listingKind != null and q.listingKind != ''">AND i.listing_kind = #{q.listingKind}</if>
-                <if test="q.onlyActiveUrgent != null and q.onlyActiveUrgent">AND (i.listing_kind != 'wanted' OR i.urgent_until &gt;= NOW())</if>
-                <if test="q.keyword != null and q.keyword != ''">AND i.title LIKE CONCAT('%', #{q.keyword}, '%')</if>
-            </if>
-        </where>
+        WHERE <include refid="Search_Filter"/>
         ORDER BY ${orderBySql}
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 与列表共用过滤片段，但不需要 JOIN user -->
+    <select id="countSearchDynamic" resultType="long">
+        SELECT COUNT(*)
+        FROM `item` i
+        WHERE <include refid="Search_Filter"/>
+    </select>
+
+    <!-- B27 空态补位：只按同分类取在售物品，不重复叠加用户的收窄条件 -->
+    <select id="selectRecommendations" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+          AND i.category_id IN
+        <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">
+            #{cid}
+        </foreach>
+        ORDER BY ${orderBySql}
+        LIMIT #{limit}
     </select>
 
     <insert id="insert" parameterType="com.csu.loop.entity.Item" useGeneratedKeys="true" keyProperty="id">
@@ -264,6 +350,50 @@
         WHERE batch_key = #{batchKey}
           AND status = 1
           AND is_deleted = 0
+    </select>
+
+    <!-- X03 回源：按校区取在售热门；排序片段由 SortWhitelist 的 hot 分支提供 -->
+    <select id="selectHotPage" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+        <if test="campus != null and campus != ''">
+            AND i.campus = #{campus}
+        </if>
+        ORDER BY ${orderBySql}
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countHot" resultType="long">
+        SELECT COUNT(*)
+        FROM `item` i
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+        <if test="campus != null and campus != ''">
+            AND i.campus = #{campus}
+        </if>
+    </select>
+
+    <!-- X03 缓存命中：只对坐标窗口内的 id 回库复核，状态/删除/校区条件仍在 SQL 中执行 -->
+    <select id="selectOnSaleByIds" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+          AND i.id IN
+        <foreach collection="ids" item="itemId" open="(" separator="," close=")">
+            #{itemId}
+        </foreach>
+        <if test="campus != null and campus != ''">
+            AND i.campus = #{campus}
+        </if>
+        ORDER BY ${orderBySql}
     </select>
 
     <!--

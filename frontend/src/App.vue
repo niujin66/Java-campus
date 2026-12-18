@@ -5,6 +5,7 @@ import { CheckCircle2, X, Bell, ArrowUpRight, HeartHandshake, ShieldCheck, Badge
 import SiteHeader from './components/SiteHeader.vue'
 import MessagesView from './views/MessagesView.vue'
 import MarketplaceView from './views/MarketplaceView.vue'
+import SearchView from './views/SearchView.vue'
 import ProductDetailView from './views/ProductDetailView.vue'
 import PublishView from './views/PublishView.vue'
 import MyItemsView from './views/MyItemsView.vue'
@@ -19,6 +20,7 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const pages: Record<string, string> = {
+  search: 'search',
   'item-detail': 'detail', 'my-items': 'my-items', 'order-create': 'exchange',
   'order-detail': 'exchange', 'order-appoint': 'exchange', orders: 'exchange',
   'skill-hall': 'skills', 'skill-detail': 'skills', 'donation-apply': 'donate',
@@ -142,6 +144,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
   <main id="main-content" class="page-root" :class="{ 'page-root-messages': page === 'messages' }">
     <LoginView v-if="page === 'login'" />
     <MarketplaceView v-else-if="page === 'market'" :items="allItems" :favorites="favorites" :search="search" @open="openDetail" @favorite="toggleFavorite" @chat="openChat" @publish="navigate('publish')" @switch="navigate" @clear-search="search = ''" />
+    <SearchView v-else-if="page === 'search'" />
     <ProductDetailView v-else-if="page === 'detail'" :item-id="activeItemId" :fallback="activeItem" :favorite="favorites.includes(activeItemId)" @back="navigate('market')" @favorite="toggleFavorite" @chat="openChat" @exchange="openExchange" />
     <PublishView v-else-if="page === 'publish'" @back="navigate('market')" @published="onPublished" />
     <MyItemsView v-else-if="page === 'my-items'" @back="navigate('market')" @detail="openMyItem" @order="openLockedOrder" @toast="showToast" />

@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -29,11 +30,41 @@ public interface ItemMapper {
      * 调用方必须传入 {@link ItemSearchQuery#resolvedOrderBySql()} 的结果，
      * 即经 {@link com.csu.loop.util.SortWhitelist} 白名单校验后的固定片段。
      *
-     * @param q          筛选条件，可为空值字段
-     * @param orderBySql 白名单排序片段（已自带 i.id 二级排序键）
+     * @param q              筛选条件，可为空值字段
+     * @param keywordPattern 已 trim 并转义 %/_/反斜杠的 LIKE 模式
+     * @param categoryIds    已展开的有效分类 id；为 null 表示未传分类
+     * @param orderBySql     白名单排序片段（已自带 i.id 二级排序键）
      */
     List<ItemSummaryVO> searchDynamic(@Param("q") ItemSearchQuery q,
+                                      @Param("keywordPattern") String keywordPattern,
+                                      @Param("categoryIds") Collection<Long> categoryIds,
+                                      @Param("offset") long offset,
+                                      @Param("limit") int limit,
                                       @Param("orderBySql") String orderBySql);
+
+    /** B27 与列表同条件的总数（不 JOIN user，避免无意义开销）。 */
+    long countSearchDynamic(@Param("q") ItemSearchQuery q,
+                            @Param("keywordPattern") String keywordPattern,
+                            @Param("categoryIds") Collection<Long> categoryIds);
+
+    /** B27 空态同分类补位：只按分类、在售、未删除、非过期求购取，最多 limit 件。 */
+    List<ItemSummaryVO> selectRecommendations(@Param("categoryIds") Collection<Long> categoryIds,
+                                              @Param("limit") int limit,
+                                              @Param("orderBySql") String orderBySql);
+
+    /** X03 回源查询：按校区在售热门分页。 */
+    List<ItemSummaryVO> selectHotPage(@Param("campus") String campus,
+                                      @Param("offset") long offset,
+                                      @Param("limit") int limit,
+                                      @Param("orderBySql") String orderBySql);
+
+    /** X03 热门总数，与回源查询同条件。 */
+    long countHot(@Param("campus") String campus);
+
+    /** X03 缓存命中后按 id 回库复核在售、未删除与校区；页面窗口已由 Redis 页码决定。 */
+    List<ItemSummaryVO> selectOnSaleByIds(@Param("ids") Collection<Long> ids,
+                                          @Param("campus") String campus,
+                                          @Param("orderBySql") String orderBySql);
 
     /* ================= 模块（二）闲置物品发布与管理增量方法 ================= */
 

@@ -57,4 +57,38 @@
         ORDER BY sort_no ASC, id ASC
     </select>
 
+    <resultMap id="TreeResultMap" type="com.csu.loop.vo.CategoryTreeVO">
+        <id column="parent_id" property="id" jdbcType="BIGINT"/>
+        <result column="parent_name" property="name" jdbcType="VARCHAR"/>
+        <collection property="children" ofType="com.csu.loop.vo.CategoryTreeVO" notNullColumn="child_id">
+            <id column="child_id" property="id" jdbcType="BIGINT"/>
+            <result column="child_name" property="name" jdbcType="VARCHAR"/>
+        </collection>
+    </resultMap>
+
+    <!-- B27：一级分类展开自身与有效二级子类；二级分类仅返回自身 -->
+    <select id="selectSearchCategoryIds" resultType="java.lang.Long">
+        SELECT c.id
+        FROM `category` c
+        WHERE c.is_show = 1
+          AND (
+              c.id = #{categoryId}
+              OR (c.parent_id = #{categoryId} AND c.parent_id &lt;&gt; 0)
+          )
+        ORDER BY c.id ASC
+    </select>
+
+    <!-- B28：只取两级（一级 + 其直接子类），隐藏节点及其子节点不进入结果 -->
+    <select id="selectVisibleTree" resultMap="TreeResultMap">
+        SELECT p.id AS parent_id,
+               p.category_name AS parent_name,
+               c.id AS child_id,
+               c.category_name AS child_name
+        FROM `category` p
+        LEFT JOIN `category` c ON c.parent_id = p.id AND c.is_show = 1
+        WHERE p.is_show = 1
+          AND p.parent_id = 0
+        ORDER BY p.sort_no ASC, p.id ASC, c.sort_no ASC, c.id ASC
+    </select>
+
 </mapper>
