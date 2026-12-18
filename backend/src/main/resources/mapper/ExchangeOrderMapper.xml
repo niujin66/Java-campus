@@ -76,4 +76,72 @@
         WHERE id = #{id}
     </update>
 
+    <select id="selectByRequestKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE from_user_id = #{fromUserId} AND request_key = #{requestKey}
+        LIMIT 1
+    </select>
+
+    <select id="selectByQuoteMessageId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE quote_message_id = #{quoteMessageId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByVerifyCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE verify_code = #{verifyCode}
+        LIMIT 1
+    </select>
+
+    <select id="selectMyOrders" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE (from_user_id = #{userId} OR to_user_id = #{userId})
+        <if test="orderStatus != null">
+            AND order_status = #{orderStatus}
+        </if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <update id="updateStatusConditionally">
+        UPDATE `exchange_order`
+        <set>
+            order_status = #{targetStatus},
+            <if test="closeReason != null">close_reason = #{closeReason},</if>
+            <if test="finishTime != null">finish_time = #{finishTime},</if>
+        </set>
+        WHERE id = #{id} AND order_status = #{expectedStatus}
+    </update>
+
+    <update id="updateServiceProgressConditionally">
+        UPDATE `exchange_order`
+        SET service_progress = #{targetProgress}
+        WHERE id = #{id} AND settlement = 'skill' AND service_progress = #{expectedProgress}
+    </update>
+
+    <update id="updateAppointConditionally">
+        UPDATE `exchange_order`
+        SET appoint_time = #{appointTime},
+            appoint_place = #{appointPlace},
+            appoint_version = #{targetVersion},
+            verify_code = #{verifyCode},
+            verify_expires_at = #{verifyExpiresAt},
+            order_status = #{targetStatus}
+        WHERE id = #{id} AND order_status = #{expectedStatus} AND appoint_version = #{expectedVersion}
+    </update>
+
+    <select id="selectOverduePendingMeetOrders" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `exchange_order`
+        WHERE order_status = #{pendingStatus}
+          AND appoint_time IS NOT NULL
+          AND appoint_time &lt; #{deadline}
+        ORDER BY appoint_time, id
+        LIMIT #{limit}
+    </select>
+
 </mapper>

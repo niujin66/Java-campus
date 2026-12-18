@@ -13,7 +13,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 数据表 item 基础 Mapper
+ * 数据表 item Mapper（含流转单条件锁与按持锁归属安全解锁）
  */
 public interface ItemMapper {
 
@@ -127,4 +127,26 @@ public interface ItemMapper {
 
     /** B07 浏览计数自增（异步调用，失败不影响详情）。 */
     int incrementViewCount(@Param("id") Long id);
+
+    /* ================= 模块（三）双模式流转条件锁与解锁 ================= */
+
+    /**
+     * 流转单条件锁物：仅当 status=1、未逻辑删除且未被其他业务占用时锁定
+     */
+    int lockItemByOrder(@Param("itemId") Long itemId, @Param("orderId") Long orderId);
+
+    /**
+     * 按持锁归属安全解锁：仅释放由当前流转单锁定的物品
+     */
+    int unlockItemByOrder(@Param("itemId") Long itemId, @Param("orderId") Long orderId);
+
+    /**
+     * 核销完成：将由当前流转单锁定的物品置为 3(已完成) 并清空锁元信息
+     */
+    int finishItemsByOrder(@Param("orderId") Long orderId);
+
+    /**
+     * 按持锁归属回查本单实际锁定的物品（只读，供 B13 详情装配 lockedItems）
+     */
+    List<Item> selectByLockRef(@Param("orderId") Long orderId);
 }
