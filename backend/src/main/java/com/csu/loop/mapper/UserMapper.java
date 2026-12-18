@@ -1,5 +1,6 @@
 package com.csu.loop.mapper;
 
+import com.csu.loop.entity.CreditLog;
 import com.csu.loop.entity.User;
 import org.apache.ibatis.annotations.Param;
 
@@ -32,4 +33,31 @@ public interface UserMapper {
      * 凡需要信用分一律回库查最新值，避免用旧会话快照放行。
      */
     Integer selectCreditScoreById(@Param("id") Long id);
+
+    // ================= 模块（十三）个人中心与信用档案增量方法 =================
+
+    /** B43/B45：只取个人资料白名单列，刻意不查 password / campus_email。 */
+    User selectProfileById(@Param("id") Long id);
+
+    /** B44：只取本人 BCrypt 散列用于核对原密码，绝不向接口回传。 */
+    String selectPasswordById(@Param("id") Long id);
+
+    /** B45：白名单四字段更新，WHERE 只允许本人主键。 */
+    int updateProfile(@Param("id") Long id,
+                      @Param("realName") String realName,
+                      @Param("college") String college,
+                      @Param("campus") String campus,
+                      @Param("contact") String contact);
+
+    /** B44：仅更新 BCrypt 散列，WHERE 只允许本人主键。 */
+    int updatePassword(@Param("id") Long id, @Param("password") String password);
+
+    /** B43：在售发布 = owner_id=本人 且 status=1 且 is_deleted=0。 */
+    long countOnSaleItems(@Param("ownerId") Long ownerId);
+
+    /** B43：进行中流转 = 本人为 from/to 且 order_status IN (0,1,2)。 */
+    long countOngoingOrders(@Param("userId") Long userId);
+
+    /** X06：本人最近几笔信用流水，按时间倒序。 */
+    List<CreditLog> selectRecentCreditLogs(@Param("userId") Long userId, @Param("limit") int limit);
 }

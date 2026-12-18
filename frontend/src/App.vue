@@ -11,6 +11,7 @@ import PublishView from './views/PublishView.vue'
 import MyItemsView from './views/MyItemsView.vue'
 import CommunityView from './views/CommunityView.vue'
 import ProfileView from './views/ProfileView.vue'
+import CreditArchiveView from './views/CreditArchiveView.vue'
 import LoginView from './views/LoginView.vue'
 import IdentityReviewView from './views/IdentityReviewView.vue'
 import { listings, type Listing } from './data/items'
@@ -24,7 +25,7 @@ const pages: Record<string, string> = {
   'item-detail': 'detail', 'my-items': 'my-items', 'order-create': 'exchange',
   'order-detail': 'exchange', 'order-appoint': 'exchange', orders: 'exchange',
   'skill-hall': 'skills', 'skill-detail': 'skills', 'donation-apply': 'donate',
-  'donation-cert': 'donate', 'club-donation': 'club', 'credit-archive': 'profile',
+  'donation-cert': 'donate', 'club-donation': 'club', 'credit-archive': 'credit',
   'admin-stats': 'admin', 'admin-audit': 'admin-audit', activities: 'events',
   login: 'login', publish: 'publish', profile: 'profile', messages: 'messages',
   urgent: 'urgent', donate: 'donate',
@@ -148,7 +149,8 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
     <ProductDetailView v-else-if="page === 'detail'" :item-id="activeItemId" :fallback="activeItem" :favorite="favorites.includes(activeItemId)" @back="navigate('market')" @favorite="toggleFavorite" @chat="openChat" @exchange="openExchange" />
     <PublishView v-else-if="page === 'publish'" @back="navigate('market')" @published="onPublished" />
     <MyItemsView v-else-if="page === 'my-items'" @back="navigate('market')" @detail="openMyItem" @order="openLockedOrder" @toast="showToast" />
-    <ProfileView v-else-if="page === 'profile'" :items="allItems" :favorites="favorites" @switch="navigate" @detail="openDetail" @favorite="toggleFavorite" @chat="openChat" @toast="showToast" />
+    <ProfileView v-else-if="page === 'profile'" />
+    <CreditArchiveView v-else-if="page === 'credit'" />
     <MessagesView v-else-if="page === 'messages'" :items="allItems" :initial-item-id="messageTargetId" @back="navigate('market')" @detail="openDetail" @toast="showToast" />
     <IdentityReviewView v-else-if="page === 'admin-audit' && auth.isAdmin" />
     <div v-else-if="page === 'club'" class="container-wide identity-review">

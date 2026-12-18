@@ -118,4 +118,72 @@
         WHERE id = #{id}
     </select>
 
+    <!-- ================= 模块（十三）个人中心与信用档案增量语句 ================= -->
+
+    <!-- B43/B45：只投影个人资料白名单列，不查 password / campus_email，避免敏感字段进内存。 -->
+    <select id="selectProfileById" resultMap="BaseResultMap">
+        SELECT id, username, real_name, role, student_no, college, campus, contact, credit_score, auth_status
+        FROM `user`
+        WHERE id = #{id}
+    </select>
+
+    <!-- B44：只取 BCrypt 散列用于原密码核对，绝不由接口回传。 -->
+    <select id="selectPasswordById" resultType="java.lang.String">
+        SELECT password
+        FROM `user`
+        WHERE id = #{id}
+    </select>
+
+    <!-- B45：固定只 SET 四个白名单列；WHERE 只认会话主体主键。 -->
+    <update id="updateProfile">
+        UPDATE `user`
+        SET real_name = #{realName},
+            college = #{college},
+            campus = #{campus},
+            contact = #{contact}
+        WHERE id = #{id}
+    </update>
+
+    <!-- B44：仅更新 BCrypt 散列；WHERE 只认会话主体主键。 -->
+    <update id="updatePassword">
+        UPDATE `user`
+        SET password = #{password}
+        WHERE id = #{id}
+    </update>
+
+    <!-- B43 在售发布：owner_id=本人、status=1、is_deleted=0，库内 COUNT。 -->
+    <select id="countOnSaleItems" resultType="long">
+        SELECT COUNT(*)
+        FROM `item`
+        WHERE owner_id = #{ownerId}
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <!-- B43 进行中流转：本人为发起方或持有方且 order_status IN (0,1,2)，库内 COUNT。 -->
+    <select id="countOngoingOrders" resultType="long">
+        SELECT COUNT(*)
+        FROM `exchange_order`
+        WHERE (from_user_id = #{userId} OR to_user_id = #{userId})
+          AND order_status IN (0, 1, 2)
+    </select>
+
+    <resultMap id="CreditLogSummaryMap" type="com.csu.loop.entity.CreditLog">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="change_value" property="changeValue" jdbcType="INTEGER"/>
+        <result column="reason_type" property="reasonType" jdbcType="VARCHAR"/>
+        <result column="ref_id" property="refId" jdbcType="BIGINT"/>
+        <result column="remark" property="remark" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- X06 近几笔流水：仅本人、按时间倒序，limit 由服务端常量给出。 -->
+    <select id="selectRecentCreditLogs" resultMap="CreditLogSummaryMap">
+        SELECT id, change_value, reason_type, ref_id, remark, create_time
+        FROM `credit_log`
+        WHERE user_id = #{userId}
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
 </mapper>
