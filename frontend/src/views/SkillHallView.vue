@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  AlertCircle, ArrowLeft, Check, ChevronRight, HandHeart, Loader2, MapPin, Plus, Search, Sparkles, UserRound,
+  AlertCircle, ArrowLeft, Check, ChevronRight, HandHeart, Loader2, Plus, Power, Search, Sparkles, UserRound,
 } from 'lucide-vue-next'
 import { ApiError } from '../api/http'
 import {
-  fetchMySkills, fetchSkillList, publishSkill, skillTypeLabel, type SkillSummary,
+  closeSkill, fetchSkillList, fetchSkillQuota, publishSkill, skillTypeLabel,
+  type SkillQuota, type SkillSummary,
 } from '../api/skill'
 import { useAuthStore } from '../stores/auth'
 
@@ -15,6 +16,8 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const skillTypeFilter = ref<number | null>(null)
+const levelFilter = ref('')
+const onlyComplementary = ref(false)
 const keyword = ref('')
 const page = ref(1)
 const pages = ref(1)
@@ -23,7 +26,7 @@ const list = ref<SkillSummary[]>([])
 const loading = ref(false)
 const loadError = ref('')
 
-const mySkills = ref<SkillSummary[]>([])
+const quota = ref<SkillQuota>({ offerUsed: 0, offerLimit: 3, wantedUsed: 0, wantedLimit: 3 })
 const showPublish = ref(false)
 const formName = ref('')
 const formType = ref<1 | 2>(1)
@@ -32,9 +35,7 @@ const formExpect = ref('')
 const formDesc = ref('')
 const publishing = ref(false)
 const publishError = ref('')
-
-const offerCount = computed(() => mySkills.value.filter(s => s.skillType === 1).length)
-const needCount = computed(() => mySkills.value.filter(s => s.skillType === 2).length)
+const closingId = ref<number | null>(null)
 
 async function load() {
   loading.value = true
@@ -45,6 +46,8 @@ async function load() {
       pageSize: 12,
       keyword: keyword.value.trim() || undefined,
       skillType: skillTypeFilter.value ?? undefined,
+      level: levelFilter.value || undefined,
+      onlyComplementary: onlyComplementary.value && auth.isLoggedIn ? true : undefined,
     })
     list.value = res.list
     total.value = res.total
@@ -59,14 +62,24 @@ async function load() {
 async function loadMyQuota() {
   if (!auth.isVerifiedStudent) return
   try {
-    mySkills.value = await fetchMySkills()
+    quota.value = await fetchSkillQuota()
   } catch {
-    mySkills.value = []
+    quota.value = { offerUsed: 0, offerLimit: 3, wantedUsed: 0, wantedLimit: 3 }
   }
 }
 
 function applyFilter(nextType: number | null) {
   skillTypeFilter.value = nextType
+  page.value = 1
+  void load()
+}
+
+function toggleComplementary() {
+  if (!auth.isLoggedIn) {
+    emit('toast', '登录后即可按本人技能自动筛选互补对象')
+    return
+  }
+  onlyComplementary.value = !onlyComplementary.value
   page.value = 1
   void load()
 }
@@ -78,6 +91,20 @@ function openSkill(skillId: number) {
     return
   }
   void router.push({ name: 'skill-detail', params: { id: String(skillId) } })
+}
+
+async function handleClose(skillId: number) {
+  if (closingId.value) return
+  closingId.value = skillId
+  try {
+    await closeSkill(skillId)
+    emit('toast', `技能 #${skillId} 已关闭，已释放对应配额`)
+    await Promise.all([load(), loadMyQuota()])
+  } catch (err) {
+    emit('toast', err instanceof ApiError ? err.message : '关闭技能失败')
+  } finally {
+    closingId.value = null
+  }
 }
 
 async function submitPublish() {
@@ -130,7 +157,7 @@ onMounted(() => {
       </div>
       <div class="skill-head-actions">
         <span v-if="auth.isVerifiedStudent" class="publish-status">
-          我能提供 {{ offerCount }}/3 · 我需要 {{ needCount }}/3
+          我能提供 {{ quota.offerUsed }}/{{ quota.offerLimit }} · 我需要 {{ quota.wantedUsed }}/{{ quota.wantedLimit }}
         </span>
         <button v-if="auth.isVerifiedStudent" type="button" class="btn-blue" @click="showPublish = !showPublish">
           <Plus :size="16" /> {{ showPublish ? '收起表单' : '发布技能' }}
@@ -188,8 +215,17 @@ onMounted(() => {
         <button type="button" :class="{ active: skillTypeFilter === null }" @click="applyFilter(null)">全部方向</button>
         <button type="button" :class="{ active: skillTypeFilter === 1 }" @click="applyFilter(1)">我能提供</button>
         <button type="button" :class="{ active: skillTypeFilter === 2 }" @click="applyFilter(2)">我需要</button>
+        <button type="button" :class="{ active: onlyComplementary }" @click="toggleComplementary">
+          <Sparkles :size="14" /> 只看互补
+        </button>
       </div>
-      <form style="display: flex; gap: 8px;" @submit.prevent="page = 1; load()">
+      <form style="display: flex; gap: 8px; flex-wrap: wrap;" @submit.prevent="page = 1; load()">
+        <select v-model="levelFilter" style="padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);" @change="page = 1; load()">
+          <option value="">全部熟练度</option>
+          <option value="入门">入门</option>
+          <option value="熟练">熟练</option>
+          <option value="精通">精通</option>
+        </select>
         <input v-model="keyword" placeholder="搜索技能名称或期望" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);" />
         <button type="submit" class="btn-outline-blue"><Search :size="15" /> 搜索</button>
       </form>
@@ -205,15 +241,24 @@ onMounted(() => {
           <small style="color: var(--ink-muted);">{{ item.level || '校园技能' }}</small>
         </div>
         <h2 style="margin-bottom: 6px;">{{ item.skillName }}</h2>
-        <p style="font-size: 13px; color: var(--ink-muted); margin-bottom: 10px;">
-          期望交换：{{ item.expectSkill || '具体可协商' }}
-        </p>
         <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-muted);">
-          <span><UserRound :size="13" /> {{ item.publisherName || '校园同学' }}</span>
-          <span><MapPin :size="13" /> {{ item.campus || '中南大学' }}</span>
+          <span><UserRound :size="13" /> 发布同学 #{{ item.userId }}</span>
+          <span>编号 #{{ item.skillId }}</span>
         </div>
-        <div style="margin-top: 10px; font-size: 13px; color: var(--blue); font-weight: 600;">
-          <Sparkles :size="14" /> 查看互补匹配与详情 →
+        <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 13px; color: var(--blue); font-weight: 600;">
+            <Sparkles :size="14" /> 查看互补匹配与详情 →
+          </span>
+          <button
+            v-if="auth.user?.userId === item.userId && item.status === 1"
+            type="button"
+            class="btn-outline-blue"
+            style="padding: 4px 10px; font-size: 12px;"
+            :disabled="closingId === item.skillId"
+            @click.stop="handleClose(item.skillId)"
+          >
+            <Power :size="13" /> 关闭
+          </button>
         </div>
       </article>
     </div>

@@ -44,10 +44,9 @@ public interface NotifyMapper {
     Notify selectBySenderAndRequestKey(@Param("senderId") Long senderId, @Param("requestKey") String requestKey);
 
     /**
-     * X16 条件更新技能邀约决定并标为已读（仅当受邀人是当前用户且 decision 为 pending 时生效）
+     * X16 仅受邀人可将待处理邀约更新为 accept / decline，并标记已读
      */
-    int updateDecisionConditionally(@Param("id") Long id,
-                                    @Param("userId") Long userId,
-                                    @Param("expectedDecision") String expectedDecision,
-                                    @Param("targetDecision") String targetDecision);
+    int updateDecisionIfPending(@Param("id") Long id,
+                                @Param("userId") Long userId,
+                                @Param("decision") String decision);
 }

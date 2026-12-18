@@ -1,17 +1,27 @@
 package com.csu.loop.vo;
 
-import java.time.LocalDateTime;
-
 /**
- * X11 社团登记累计发放返回视图
+ * X11 捐赠发放登记结果。
  */
-public class DonationDistributeResultVO {
+public class DistributeVO {
 
     private Long donationId;
+
     private Integer receivedQty;
+
     private Integer distributedQty;
-    private Integer remainingQty;
-    private LocalDateTime distributedAt;
+
+    private String distributedAt;
+
+    public DistributeVO() {
+    }
+
+    public DistributeVO(Long donationId, Integer receivedQty, Integer distributedQty, String distributedAt) {
+        this.donationId = donationId;
+        this.receivedQty = receivedQty;
+        this.distributedQty = distributedQty;
+        this.distributedAt = distributedAt;
+    }
 
     public Long getDonationId() {
         return donationId;
@@ -37,19 +47,11 @@ public class DonationDistributeResultVO {
         this.distributedQty = distributedQty;
     }
 
-    public Integer getRemainingQty() {
-        return remainingQty;
-    }
-
-    public void setRemainingQty(Integer remainingQty) {
-        this.remainingQty = remainingQty;
-    }
-
-    public LocalDateTime getDistributedAt() {
+    public String getDistributedAt() {
         return distributedAt;
     }
 
-    public void setDistributedAt(LocalDateTime distributedAt) {
+    public void setDistributedAt(String distributedAt) {
         this.distributedAt = distributedAt;
     }
 }

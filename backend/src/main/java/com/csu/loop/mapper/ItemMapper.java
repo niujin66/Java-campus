@@ -152,14 +152,19 @@ public interface ItemMapper {
 
     /* ================= 模块（五）闲置快捐通道条件锁与解锁 ================= */
 
-    /** B18 捐赠申请占用物品（lock_kind = 'donation'） */
-    int lockItemByDonation(@Param("itemId") Long itemId,
-                           @Param("ownerId") Long ownerId,
-                           @Param("donationId") Long donationId);
+    /** 捐赠申请占用在售物品：status 1 -> 2，写入 donation 锁标记 */
+    int lockForDonation(@Param("itemId") Long itemId,
+                        @Param("donationId") Long donationId,
+                        @Param("ownerId") Long ownerId,
+                        @Param("now") LocalDateTime now);
 
-    /** B20 审核驳回释放原捐赠占用 */
-    int unlockItemByDonation(@Param("itemId") Long itemId, @Param("donationId") Long donationId);
+    /** 审核通过后完成物品：status 2 -> 3，清除 donation 锁标记 */
+    int completeDonationItem(@Param("itemId") Long itemId,
+                             @Param("donationId") Long donationId,
+                             @Param("now") LocalDateTime now);
 
-    /** B20 审核通过核销捐赠物品（status = 3 并清空锁字段） */
-    int finishItemByDonation(@Param("donationId") Long donationId);
+    /** 驳回后释放原占用：status 2 -> 1，清除 donation 锁标记 */
+    int releaseDonationItem(@Param("itemId") Long itemId,
+                            @Param("donationId") Long donationId,
+                            @Param("now") LocalDateTime now);
 }

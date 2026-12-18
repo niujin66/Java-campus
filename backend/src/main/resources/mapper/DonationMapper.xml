@@ -58,27 +58,21 @@
         WHERE id = #{id}
     </update>
 
-    <select id="selectListByScope" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
+    <select id="countByCertificateNo" resultType="int">
+        SELECT COUNT(id)
         FROM `donation`
-        <where>
-            <if test="clubId != null">AND club_id = #{clubId}</if>
-            <if test="donorId != null">AND donor_id = #{donorId}</if>
-            <if test="auditStatus != null">AND audit_status = #{auditStatus}</if>
-        </where>
-        ORDER BY create_time DESC, id DESC
+        WHERE certificate_no = #{certificateNo}
     </select>
 
-    <select id="selectByVerifyToken" resultMap="BaseResultMap">
-        SELECT <include refid="Base_Column_List"/>
+    <select id="countByVerifyToken" resultType="int">
+        SELECT COUNT(id)
         FROM `donation`
         WHERE verify_token = #{verifyToken}
-        LIMIT 1
     </select>
 
-    <update id="updateAuditConditionally">
+    <update id="approveAudit">
         UPDATE `donation`
-        SET audit_status = #{targetStatus},
+        SET audit_status = 1,
             audit_user = #{auditUser},
             audit_time = #{auditTime},
             audit_remark = #{auditRemark},
@@ -87,27 +81,69 @@
             verify_token = #{verifyToken}
         WHERE id = #{id}
           AND club_id = #{clubId}
-          AND audit_status = #{expectedStatus}
+          AND audit_status = 0
     </update>
 
-    <update id="updateDistributionConditionally">
+    <update id="rejectAudit">
         UPDATE `donation`
-        SET distributed_qty = #{distributedTotal},
-            distributed_at = #{distributedAt},
-            distribution_log = #{distributionLog}
+        SET audit_status = 2,
+            audit_user = #{auditUser},
+            audit_time = #{auditTime},
+            audit_remark = #{auditRemark}
         WHERE id = #{id}
           AND club_id = #{clubId}
-          AND audit_status = 1
-          AND distributed_qty = #{expectedTotal}
+          AND audit_status = 0
     </update>
 
-    <select id="selectLedgerRows" resultMap="BaseResultMap">
+    <update id="addDistribution">
+        UPDATE `donation`
+        SET distributed_qty = COALESCE(distributed_qty, 0) + #{qty},
+            distributed_at = #{now},
+            distribution_log = JSON_ARRAY_APPEND(
+                COALESCE(distribution_log, JSON_ARRAY()),
+                '$',
+                JSON_OBJECT('by', #{by}, 'time', #{timeText}, 'dest', #{dest}, 'qty', #{qty}, 'key', #{requestKey}, 'after', #{afterTotal})
+            )
+        WHERE id = #{id}
+          AND audit_status = 1
+          AND COALESCE(distributed_qty, 0) = #{expectedTotal}
+          AND COALESCE(distributed_qty, 0) + #{qty} &lt;= received_qty
+    </update>
+
+    <select id="selectByVerifyToken" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `donation`
+        WHERE verify_token = #{verifyToken}
+        LIMIT 1
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(id)
+        FROM `donation`
+        <where>
+            <if test="clubId != null">AND club_id = #{clubId}</if>
+            <if test="auditStatus != null">AND audit_status = #{auditStatus}</if>
+        </where>
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `donation`
+        <where>
+            <if test="clubId != null">AND club_id = #{clubId}</if>
+            <if test="auditStatus != null">AND audit_status = #{auditStatus}</if>
+        </where>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="selectForLedger" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM `donation`
         WHERE audit_status = 1
         <if test="clubId != null">AND club_id = #{clubId}</if>
         <if test="startTime != null">AND audit_time &gt;= #{startTime}</if>
-        <if test="endTime != null">AND audit_time &lt;= #{endTime}</if>
+        <if test="endTime != null">AND audit_time &lt; #{endTime}</if>
         ORDER BY audit_time DESC, id DESC
     </select>
 

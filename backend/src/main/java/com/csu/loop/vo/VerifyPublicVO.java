@@ -1,17 +1,34 @@
 package com.csu.loop.vo;
 
-import java.time.LocalDateTime;
-
 /**
- * X12 凭证公开验真脱敏出参（严禁含学号、联系方式、真实姓名）
+ * X12 公开验真结果（严格脱敏：不包含学号、邮箱、联系方式、捐赠人标识）。
  */
-public class DonationVerifyVO {
+public class VerifyPublicVO {
 
     private String certificateNo;
+
     private String clubName;
+
     private String itemTitle;
+
     private Integer receivedQty;
-    private LocalDateTime auditTime;
+
+    private String auditTime;
+
+    private Boolean valid;
+
+    public VerifyPublicVO() {
+    }
+
+    public VerifyPublicVO(String certificateNo, String clubName, String itemTitle, Integer receivedQty,
+                          String auditTime, Boolean valid) {
+        this.certificateNo = certificateNo;
+        this.clubName = clubName;
+        this.itemTitle = itemTitle;
+        this.receivedQty = receivedQty;
+        this.auditTime = auditTime;
+        this.valid = valid;
+    }
 
     public String getCertificateNo() {
         return certificateNo;
@@ -45,11 +62,19 @@ public class DonationVerifyVO {
         this.receivedQty = receivedQty;
     }
 
-    public LocalDateTime getAuditTime() {
+    public String getAuditTime() {
         return auditTime;
     }
 
-    public void setAuditTime(LocalDateTime auditTime) {
+    public void setAuditTime(String auditTime) {
         this.auditTime = auditTime;
+    }
+
+    public Boolean getValid() {
+        return valid;
+    }
+
+    public void setValid(Boolean valid) {
+        this.valid = valid;
     }
 }

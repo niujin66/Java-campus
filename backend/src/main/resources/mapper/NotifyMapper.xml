@@ -88,14 +88,14 @@
         LIMIT 1
     </select>
 
-    <!-- X16 答复技能邀约条件更新：归属与原状态同时校验 -->
-    <update id="updateDecisionConditionally">
+    <!-- X16 仅受邀人可将待处理邀约更新为 accept / decline，并标记已读 -->
+    <update id="updateDecisionIfPending">
         UPDATE `notify`
-        SET decision = #{targetDecision},
+        SET decision = #{decision},
             is_read = 1
         WHERE id = #{id}
           AND user_id = #{userId}
-          AND decision = #{expectedDecision}
+          AND decision = 'pending'
     </update>
 
 </mapper>

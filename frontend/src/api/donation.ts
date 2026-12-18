@@ -3,6 +3,7 @@ import type { Page } from './order'
 
 /**
  * 闲置快捐通道（B18～B21 / X11 / X12 / X17）接口封装
+ * 对齐后端 DonationController 与 VO 契约
  */
 export interface ClubOption {
   clubId: number
@@ -10,39 +11,42 @@ export interface ClubOption {
   campus: string | null
 }
 
+/** 与 sql/data.sql 初始化公益社团账号对齐 */
+export const DEFAULT_CLUB_OPTIONS: ClubOption[] = [
+  { clubId: 2, clubName: '中南大学爱心社', campus: '本部' },
+  { clubId: 3, clubName: '中南绿芽环保社', campus: '新校区' },
+  { clubId: 4, clubName: '中南青年志愿者协会', campus: '铁道' },
+]
+
 export interface DonationSummary {
   donationId: number
   itemId: number
-  itemTitle: string | null
   donorId: number
   clubId: number
-  clubName: string | null
   /** 0 待审核 / 1 通过 / 2 驳回 */
   auditStatus: number
-  declaredQty: number
   receivedQty: number | null
   distributedQty: number
   certificateNo: string | null
-  verifyToken: string | null
-  auditRemark: string | null
   auditTime: string | null
-  distributedAt: string | null
-  createTime: string | null
+  declaredQty: number
+}
+
+export interface DonationApplyResult {
+  donationId: number
+  auditStatus: number
 }
 
 export interface DonationAuditResult {
   donationId: number
   auditStatus: number
-  receivedQty: number | null
   certificateNo: string | null
-  verifyToken: string | null
 }
 
 export interface DonationDistributeResult {
   donationId: number
   receivedQty: number
   distributedQty: number
-  remainingQty: number
   distributedAt: string | null
 }
 
@@ -52,6 +56,7 @@ export interface DonationVerifyInfo {
   itemTitle: string
   receivedQty: number
   auditTime: string | null
+  valid: boolean
 }
 
 export function donationStatusLabel(status: number | null | undefined): string {
@@ -63,11 +68,8 @@ export function donationStatusLabel(status: number | null | undefined): string {
   }
 }
 
-export const fetchDonationClubs = () =>
-  apiGet<ClubOption[]>('/donation/clubs')
-
 export const applyDonation = (input: { itemId: number; clubId: number; declaredQty: number }) =>
-  apiPost<DonationSummary>('/donation/apply', input)
+  apiPost<DonationApplyResult>('/donation/apply', input)
 
 export const fetchDonationList = (params: { page?: number; pageSize?: number; auditStatus?: number } = {}) =>
   apiGet<Page<DonationSummary>>('/donation/list', { params })
@@ -81,7 +83,9 @@ export const auditDonation = (input: {
 
 export const distributeDonation = (input: {
   donationId: number
+  /** 本次发放数量（须 >= 1，且 expectedTotal + distributedTotal <= receivedQty） */
   distributedTotal: number
+  /** 期望当前累计已发放数（乐观锁基准） */
   expectedTotal: number
   destination: string
   requestKey: string
@@ -94,10 +98,7 @@ export function certificatePdfUrl(donationId: number): string {
   return `/api/donation/certificate/${donationId}`
 }
 
-export function ledgerExportUrl(startDate?: string, endDate?: string): string {
-  const qs = new URLSearchParams()
-  if (startDate) qs.set('startDate', startDate)
-  if (endDate) qs.set('endDate', endDate)
-  const suffix = qs.toString()
-  return suffix ? `/api/donation/ledger?${suffix}` : '/api/donation/ledger'
+export function ledgerExportUrl(startDate: string, endDate: string): string {
+  const qs = new URLSearchParams({ startDate, endDate })
+  return `/api/donation/ledger?${qs.toString()}`
 }

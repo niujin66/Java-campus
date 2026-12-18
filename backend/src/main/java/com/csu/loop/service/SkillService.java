@@ -1,38 +1,40 @@
 package com.csu.loop.service;
 
-import com.csu.loop.dto.PageQuery;
-import com.csu.loop.dto.skill.SkillInviteDTO;
-import com.csu.loop.dto.skill.SkillInviteRespondDTO;
-import com.csu.loop.dto.skill.SkillPublishDTO;
+import com.csu.loop.dto.SkillDTO;
+import com.csu.loop.dto.SkillInviteDTO;
+import com.csu.loop.dto.SkillQuery;
+import com.csu.loop.util.Result;
+import com.csu.loop.vo.InviteVO;
 import com.csu.loop.vo.PageResult;
 import com.csu.loop.vo.SessionUser;
 import com.csu.loop.vo.SkillDetailVO;
-import com.csu.loop.vo.SkillInviteResultVO;
-import com.csu.loop.vo.SkillPublishResultVO;
+import com.csu.loop.vo.SkillQuotaVO;
 import com.csu.loop.vo.SkillSummaryVO;
-
-import java.util.List;
+import com.csu.loop.vo.SkillVO;
 
 /**
- * 技能交换板块服务契约（B14～B17、X16）
+ * 技能交换模块服务（B14–B17、X16 及模块内关闭/配额查询）。
  */
 public interface SkillService {
 
-    /** B14 发布技能（同方向有效上限 3 条） */
-    SkillPublishResultVO publish(SkillPublishDTO dto, SessionUser actor);
+    /** B14 发布技能 */
+    Result<SkillVO> publish(SkillDTO dto, SessionUser user);
 
-    /** B15 技能公开分页列表 */
-    PageResult<SkillSummaryVO> list(String keyword, Integer skillType, PageQuery query);
+    /** B15 技能列表（公开，可按互补过滤） */
+    Result<PageResult<SkillSummaryVO>> list(SkillQuery query, SessionUser currentUser);
 
-    /** B16 技能详情（含与当前登录用户的供需互补分析） */
-    SkillDetailVO detail(Long skillId, SessionUser actor);
+    /** B16 技能详情（含互补标记与原因） */
+    Result<SkillDetailVO> detail(Long skillId, SessionUser user);
 
-    /** B17 发起技能互换邀约（按 senderId + requestKey 幂等） */
-    SkillInviteResultVO invite(SkillInviteDTO dto, SessionUser actor);
+    /** B17 技能邀约 */
+    Result<InviteVO> invite(SkillInviteDTO dto, SessionUser user);
 
-    /** X16 受邀方答复技能邀约（accept / decline） */
-    SkillInviteResultVO respondInvite(SkillInviteRespondDTO dto, SessionUser actor);
+    /** X16 技能邀约答复 */
+    Result<InviteVO> respondInvite(Long notifyId, String decision, SessionUser user);
 
-    /** 查询当前登录用户的有效技能列表（用于配额与管理展示） */
-    List<SkillSummaryVO> mySkills(SessionUser actor);
+    /** 关闭本人有效技能，释放同方向配额 */
+    Result<SkillVO> close(Long skillId, SessionUser user);
+
+    /** 查询当前用户提供/需要两个方向的配额 */
+    Result<SkillQuotaVO> quota(SessionUser user);
 }

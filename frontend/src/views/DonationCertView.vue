@@ -96,7 +96,7 @@ watch(() => route.query.token, () => { syncFromRoute() })
     <section v-if="verifyInfo" class="order-panel">
       <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--blue);">
         <CheckCircle2 :size="20" />
-        <strong>凭证验真有效（已自动隐藏捐赠人学号与联系方式）</strong>
+        <strong>{{ verifyInfo.valid ? '凭证验真有效' : '凭证状态异常' }}（已自动隐藏捐赠人学号与联系方式）</strong>
       </div>
       <dl class="order-facts">
         <div><dt>凭证编号 certificateNo</dt><dd>{{ verifyInfo.certificateNo }}</dd></div>

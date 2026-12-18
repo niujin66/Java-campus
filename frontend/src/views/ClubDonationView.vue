@@ -13,6 +13,18 @@ import {
 const emit = defineEmits<{ toast: [text: string] }>()
 const router = useRouter()
 
+function formatDate(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const today = new Date()
+const thirtyDaysAgo = new Date(today.getTime() - 29 * 86400 * 1000)
+const startDate = ref(formatDate(thirtyDaysAgo))
+const endDate = ref(formatDate(today))
+
 const filterStatus = ref<number | null>(null)
 const list = ref<DonationSummary[]>([])
 const loading = ref(false)
@@ -42,7 +54,7 @@ async function load() {
       }
       if (!distForm[row.donationId]) {
         distForm[row.donationId] = {
-          distributedTotal: Math.min(row.receivedQty ?? 0, (row.distributedQty ?? 0) + 1),
+          distributedTotal: 1,
           destination: '',
         }
       }
@@ -96,7 +108,8 @@ async function handleDistribute(row: DonationSummary) {
       destination: form.destination.trim(),
       requestKey: newKey(`dist-${row.donationId}`),
     })
-    emit('toast', `发放登记成功：累计已发 ${res.distributedQty}，剩余 ${res.remainingQty}`)
+    const remaining = Math.max(0, res.receivedQty - res.distributedQty)
+    emit('toast', `发放登记成功：累计已发 ${res.distributedQty}，剩余 ${remaining}`)
     await load()
   } catch (err) {
     actionError.value = err instanceof ApiError ? err.message : '发放登记失败'
@@ -106,14 +119,17 @@ async function handleDistribute(row: DonationSummary) {
 }
 
 function downloadLedger() {
-  window.open(ledgerExportUrl(), '_blank')
+  if (!startDate.value || !endDate.value) {
+    actionError.value = '请先选择台账导出的开始日期和结束日期'
+    return
+  }
+  window.open(ledgerExportUrl(startDate.value, endDate.value), '_blank')
 }
 
 function openCert(row: DonationSummary) {
   void router.push({
     name: 'donation-cert',
     params: { id: String(row.donationId) },
-    query: row.verifyToken ? { token: row.verifyToken } : undefined,
   })
 }
 
@@ -126,9 +142,12 @@ onMounted(() => { void load() })
       <div>
         <span class="section-eyebrow">CLUB DONATION BENCH · UI 13</span>
         <h1>社团捐赠审核与发放台账工作台</h1>
-        <p>仅展示当前社团名下的捐赠队列；支持差异实收核验（B20）、乐观锁累计发放（X11）及 XLSX 台账导出（X17）。</p>
+        <p>仅展示当前社团名下的捐赠队列；支持差异实收核验（B20）、乐观锁分批发放登记（X11）及 XLSX 台账导出（X17）。</p>
       </div>
-      <div style="display: flex; gap: 10px;">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <input v-model="startDate" type="date" aria-label="台账开始日期" style="padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);" />
+        <span>至</span>
+        <input v-model="endDate" type="date" aria-label="台账结束日期" style="padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);" />
         <button type="button" class="btn-outline-blue" @click="load"><RefreshCw :size="15" /> 刷新队列</button>
         <button type="button" class="btn-blue" @click="downloadLedger"><Download :size="16" /> 导出 XLSX 台账</button>
       </div>
@@ -150,7 +169,7 @@ onMounted(() => { void load() })
     <div v-else class="order-detail-grid">
       <section v-for="row in list" :key="row.donationId" class="order-panel">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <strong>#{{ row.donationId }} · {{ row.itemTitle || `物品 #${row.itemId}` }}</strong>
+          <strong>#{{ row.donationId }} · 物品 #{{ row.itemId }}（捐赠人 #{{ row.donorId }}）</strong>
           <span class="order-status" :class="{ done: row.auditStatus === 1, cancelled: row.auditStatus === 2 }">
             {{ donationStatusLabel(row.auditStatus) }}
           </span>
@@ -180,17 +199,17 @@ onMounted(() => { void load() })
 
         <div v-else-if="row.auditStatus === 1" style="margin-top: 12px; display: grid; gap: 8px;">
           <button type="button" class="btn-outline-blue" @click="openCert(row)">
-            <FileCheck2 :size="15" /> 查看 / 下载电子凭证
+            <FileCheck2 :size="15" /> 下载 PDF 电子凭证
           </button>
           <div v-if="(row.receivedQty ?? 0) > (row.distributedQty ?? 0) && distForm[row.donationId]" style="border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 8px;">
             <div style="display: flex; gap: 8px; align-items: center;">
-              <label style="font-size: 13px;">累计发放至：</label>
-              <input v-model.number="distForm[row.donationId].distributedTotal" type="number" :min="(row.distributedQty ?? 0) + 1" :max="row.receivedQty ?? 1" style="width: 90px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm);" />
-              <small>（当前 {{ row.distributedQty }} / 实收 {{ row.receivedQty }}）</small>
+              <label style="font-size: 13px;">本次发放数量：</label>
+              <input v-model.number="distForm[row.donationId].distributedTotal" type="number" min="1" :max="Math.max(1, (row.receivedQty ?? 0) - (row.distributedQty ?? 0))" style="width: 90px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm);" />
+              <small>（当前累计 {{ row.distributedQty }} / 实收 {{ row.receivedQty }}）</small>
             </div>
             <input v-model="distForm[row.donationId].destination" placeholder="发放去向（如：图书馆一楼阅读角）" style="padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);" />
             <button type="button" class="btn-blue" :disabled="busyId === row.donationId" @click="handleDistribute(row)">
-              登记累计发放（X11 乐观锁）
+              登记本次发放（X11 乐观锁）
             </button>
           </div>
         </div>

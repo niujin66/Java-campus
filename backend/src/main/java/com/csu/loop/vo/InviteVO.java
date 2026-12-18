@@ -1,17 +1,18 @@
 package com.csu.loop.vo;
 
 /**
- * B17 发起邀约 / X16 答复邀约结果视图
+ * B17/X16 技能邀约与答复结果。
  */
-public class SkillInviteResultVO {
+public class InviteVO {
 
     private Long notifyId;
+
     private String decision;
 
-    public SkillInviteResultVO() {
+    public InviteVO() {
     }
 
-    public SkillInviteResultVO(Long notifyId, String decision) {
+    public InviteVO(Long notifyId, String decision) {
         this.notifyId = notifyId;
         this.decision = decision;
     }

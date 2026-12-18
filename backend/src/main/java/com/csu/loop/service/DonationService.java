@@ -1,46 +1,43 @@
 package com.csu.loop.service;
 
-import com.csu.loop.dto.PageQuery;
-import com.csu.loop.dto.donation.DonationApplyDTO;
-import com.csu.loop.dto.donation.DonationAuditDTO;
-import com.csu.loop.dto.donation.DonationDistributeDTO;
-import com.csu.loop.vo.ClubOptionVO;
-import com.csu.loop.vo.DonationAuditResultVO;
-import com.csu.loop.vo.DonationDistributeResultVO;
+import com.csu.loop.dto.DonationApplyDTO;
+import com.csu.loop.dto.DonationAuditDTO;
+import com.csu.loop.dto.DonationDistributeDTO;
+import com.csu.loop.dto.DonationQuery;
+import com.csu.loop.util.Result;
+import com.csu.loop.vo.DistributeVO;
+import com.csu.loop.vo.DonationApplyVO;
+import com.csu.loop.vo.DonationAuditVO;
 import com.csu.loop.vo.DonationSummaryVO;
-import com.csu.loop.vo.DonationVerifyVO;
 import com.csu.loop.vo.PageResult;
 import com.csu.loop.vo.SessionUser;
+import com.csu.loop.vo.VerifyPublicVO;
 
 import java.time.LocalDate;
-import java.util.List;
 
 /**
- * 闲置快捐通道服务契约（B18～B21、X11、X12、X17）
+ * 闲置快捐模块服务（B18–B21、X11、X12、X17）。
  */
 public interface DonationService {
 
-    /** B18 提交捐赠申请（锁定本人空闲物品） */
-    DonationSummaryVO apply(DonationApplyDTO dto, SessionUser actor);
+    /** B18 申请捐赠（锁定在售物品） */
+    Result<DonationApplyVO> apply(DonationApplyDTO dto, SessionUser user);
 
-    /** B19 按角色作用域分页查询捐赠列表 */
-    PageResult<DonationSummaryVO> list(Integer auditStatus, PageQuery query, SessionUser actor);
+    /** B19 捐赠列表（社团按 club_id 隔离，管理员全站） */
+    Result<PageResult<DonationSummaryVO>> list(DonationQuery query, SessionUser user);
 
-    /** B20 社团现场核验审核（通过签发凭证 / 驳回释放占用） */
-    DonationAuditResultVO audit(DonationAuditDTO dto, SessionUser actor);
+    /** B20 审核捐赠（通过登记实收并出证，驳回必须填理由并释放物品） */
+    Result<DonationAuditVO> audit(DonationAuditDTO dto, SessionUser user);
 
-    /** B21 生成或重下载捐赠电子凭证 PDF（复用同一凭证编号） */
-    byte[] certificatePdf(Long donationId, SessionUser actor);
+    /** X11 发放登记（expectedTotal 乐观锁、requestKey 幂等） */
+    Result<DistributeVO> distribute(DonationDistributeDTO dto, SessionUser user);
 
-    /** X11 社团登记累计发放数量（expectedTotal 乐观锁 + requestKey 幂等） */
-    DonationDistributeResultVO distribute(DonationDistributeDTO dto, SessionUser actor);
+    /** B21 下载捐赠凭证 PDF（捐赠人本人或所属社团） */
+    byte[] downloadCert(Long id, SessionUser user);
 
-    /** X12 凭证公开验真（脱敏视图） */
-    DonationVerifyVO verify(String token);
+    /** X12 公开验真（严格脱敏） */
+    Result<VerifyPublicVO> verify(String token);
 
-    /** X17 社团/管理员导出捐赠发放台账 XLSX */
-    byte[] exportLedger(LocalDate startDate, LocalDate endDate, SessionUser actor);
-
-    /** 获取可接收捐赠的在用公益社团清单 */
-    List<ClubOptionVO> clubs();
+    /** X17 导出台账 XLSX（所属社团或管理员） */
+    byte[] exportLedger(LocalDate startDate, LocalDate endDate, SessionUser user);
 }
