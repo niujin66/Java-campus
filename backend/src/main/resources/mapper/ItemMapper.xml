@@ -36,10 +36,147 @@
         id, owner_id, title, category_id, condition_level, trade_mode, expect_item, price, campus, trade_place, description, cover_url, status, view_count, is_deleted, create_time, update_time, listing_kind, urgent_until, batch_key, batch_pos, pickup_from, pickup_until, allow_skill, lock_kind, lock_ref_id
     </sql>
 
+    <!-- 物品检索列表出参显式映射（禁止 select *，禁止 map-underscore 隐式兜底） -->
+    <resultMap id="SummaryResultMap" type="com.csu.loop.vo.ItemSummaryVO">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="category_id" property="categoryId" jdbcType="BIGINT"/>
+        <result column="condition_level" property="conditionLevel" jdbcType="VARCHAR"/>
+        <result column="trade_mode" property="tradeMode" jdbcType="VARCHAR"/>
+        <result column="price" property="price" jdbcType="DECIMAL"/>
+        <result column="expect_item" property="expectItem" jdbcType="VARCHAR"/>
+        <result column="allow_skill" property="allowSkill" jdbcType="INTEGER"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="cover_url" property="coverUrl" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="listing_kind" property="listingKind" jdbcType="VARCHAR"/>
+        <result column="urgent_until" property="urgentUntil" jdbcType="TIMESTAMP"/>
+        <result column="batch_key" property="batchKey" jdbcType="VARCHAR"/>
+        <result column="batch_remaining" property="batchRemaining" jdbcType="INTEGER"/>
+        <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="owner_name" property="ownerName" jdbcType="VARCHAR"/>
+        <result column="owner_credit" property="ownerCredit" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Summary_Column_List">
+        i.id, i.title, i.category_id, i.condition_level, i.trade_mode, i.price,
+        i.expect_item, i.allow_skill, i.campus, i.cover_url, i.status,
+        i.listing_kind, i.urgent_until, i.batch_key, i.view_count, i.create_time,
+        u.real_name AS owner_name, u.credit_score AS owner_credit,
+        CASE WHEN i.batch_key IS NULL THEN NULL
+             ELSE (SELECT COUNT(*)
+                   FROM `item` b
+                   WHERE b.batch_key = i.batch_key
+                     AND b.status = 1
+                     AND b.is_deleted = 0)
+        END AS batch_remaining
+    </sql>
+
     <select id="selectById" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM `item`
         WHERE id = #{id}
+    </select>
+
+    <!--
+      B27 公共可见性：正常列表固定 status=1 AND is_deleted=0；
+      过期加急求购（wanted 且 urgent_until 已过）无条件退出公开队列，仍在售出物（offer）不受此基础子句影响。
+    -->
+    <sql id="Search_Base">
+        i.is_deleted = 0
+        AND i.status = 1
+        AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+    </sql>
+
+    <!--
+      动态检索公共过滤片段。所有来自请求的筛选值都必须走 #{}；
+      关键字用已转义的 keywordPattern，% / _ / 反斜杠均按字面匹配。
+    -->
+    <sql id="Search_Filter">
+        <include refid="Search_Base"/>
+
+        <if test="q.campus != null and q.campus != ''">
+            AND i.campus = #{q.campus}
+        </if>
+        <if test="q.tradeMode != null and q.tradeMode != ''">
+            AND i.trade_mode = #{q.tradeMode}
+        </if>
+        <if test="q.allowSkill != null">
+            AND i.allow_skill = #{q.allowSkill}
+        </if>
+        <if test="q.listingKind != null and q.listingKind != ''">
+            AND i.listing_kind = #{q.listingKind}
+        </if>
+        <if test="q.urgent != null and q.urgent">
+            AND i.urgent_until &gt;= NOW()
+        </if>
+        <if test='q.listingKind == "wanted"'>
+            AND i.urgent_until &gt;= NOW()
+        </if>
+        <if test="q.conditionLevel != null and q.conditionLevel != ''">
+            AND i.condition_level = #{q.conditionLevel}
+        </if>
+        <if test="q.batchKey != null and q.batchKey != ''">
+            AND i.batch_key = #{q.batchKey}
+        </if>
+        <if test="keywordPattern != null and keywordPattern != ''">
+            AND (
+                i.title LIKE CONCAT('%', #{keywordPattern}, '%') ESCAPE '\\'
+                OR i.description LIKE CONCAT('%', #{keywordPattern}, '%') ESCAPE '\\'
+            )
+        </if>
+        <if test="q.categoryId != null">
+            <choose>
+                <when test="categoryIds != null and categoryIds.size() > 0">
+                    AND i.category_id IN
+                    <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">
+                        #{cid}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <!--
+      动态检索：筛选条件全部 #{}；排序片段是全工程唯一允许的美元大括号动态替换，
+      取值口固定为 ItemSearchQuery.resolvedOrderBySql()（SortWhitelist 白名单），
+      白名单片段已各自自带 "i.id DESC / i.id ASC" 二级键，故此处不再追加。
+      分页在 SQL 中完成，禁止 Java 内存分页。
+    -->
+    <select id="searchDynamic" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        WHERE <include refid="Search_Filter"/>
+        ORDER BY ${orderBySql}
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 与列表共用过滤片段，但不需要 JOIN user -->
+    <select id="countSearchDynamic" resultType="long">
+        SELECT COUNT(*)
+        FROM `item` i
+        WHERE <include refid="Search_Filter"/>
+    </select>
+
+    <!-- B27 空态补位：只按同分类取在售物品，不重复叠加用户的收窄条件 -->
+    <select id="selectRecommendations" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+          AND i.category_id IN
+        <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">
+            #{cid}
+        </foreach>
+        ORDER BY ${orderBySql}
+        LIMIT #{limit}
     </select>
 
     <insert id="insert" parameterType="com.csu.loop.entity.Item" useGeneratedKeys="true" keyProperty="id">
@@ -75,6 +212,291 @@
             <if test="lockRefId != null">lock_ref_id = #{lockRefId},</if>
         </set>
         WHERE id = #{id}
+    </update>
+
+    <!-- ================= 模块（二）闲置物品发布与管理增量映射 ================= -->
+
+    <!-- B07 详情出参：物品主信息 + 分类名 + 发布人脱敏信息（无 password / 学号 / 联系方式） -->
+    <resultMap id="DetailResultMap" type="com.csu.loop.vo.ItemDetailVO">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="owner_id" property="ownerId" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="category_id" property="categoryId" jdbcType="BIGINT"/>
+        <result column="category_name" property="categoryName" jdbcType="VARCHAR"/>
+        <result column="condition_level" property="conditionLevel" jdbcType="VARCHAR"/>
+        <result column="trade_mode" property="tradeMode" jdbcType="VARCHAR"/>
+        <result column="expect_item" property="expectItem" jdbcType="VARCHAR"/>
+        <result column="price" property="price" jdbcType="DECIMAL"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="trade_place" property="tradePlace" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="cover_url" property="coverUrl" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
+        <result column="is_deleted" property="isDeleted" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="listing_kind" property="listingKind" jdbcType="VARCHAR"/>
+        <result column="urgent_until" property="urgentUntil" jdbcType="TIMESTAMP"/>
+        <result column="batch_key" property="batchKey" jdbcType="VARCHAR"/>
+        <result column="batch_pos" property="batchPos" jdbcType="INTEGER"/>
+        <result column="pickup_from" property="pickupFrom" jdbcType="TIMESTAMP"/>
+        <result column="pickup_until" property="pickupUntil" jdbcType="TIMESTAMP"/>
+        <result column="allow_skill" property="allowSkill" jdbcType="INTEGER"/>
+        <result column="lock_kind" property="lockKind" jdbcType="VARCHAR"/>
+        <result column="lock_ref_id" property="lockRefId" jdbcType="BIGINT"/>
+        <result column="owner_name" property="ownerName" jdbcType="VARCHAR"/>
+        <result column="owner_credit" property="ownerCredit" jdbcType="INTEGER"/>
+        <result column="owner_campus" property="ownerCampus" jdbcType="VARCHAR"/>
+        <result column="owner_college" property="ownerCollege" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <!-- B06 我的闲置出参；images / batchRemaining 由 Service 回填，不在此映射 -->
+    <resultMap id="MyItemResultMap" type="com.csu.loop.vo.MyItemVO">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="category_id" property="categoryId" jdbcType="BIGINT"/>
+        <result column="category_name" property="categoryName" jdbcType="VARCHAR"/>
+        <result column="condition_level" property="conditionLevel" jdbcType="VARCHAR"/>
+        <result column="trade_mode" property="tradeMode" jdbcType="VARCHAR"/>
+        <result column="price" property="price" jdbcType="DECIMAL"/>
+        <result column="expect_item" property="expectItem" jdbcType="VARCHAR"/>
+        <result column="campus" property="campus" jdbcType="VARCHAR"/>
+        <result column="trade_place" property="tradePlace" jdbcType="VARCHAR"/>
+        <result column="cover_url" property="coverUrl" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="view_count" property="viewCount" jdbcType="INTEGER"/>
+        <result column="listing_kind" property="listingKind" jdbcType="VARCHAR"/>
+        <result column="urgent_until" property="urgentUntil" jdbcType="TIMESTAMP"/>
+        <result column="batch_key" property="batchKey" jdbcType="VARCHAR"/>
+        <result column="batch_pos" property="batchPos" jdbcType="INTEGER"/>
+        <result column="pickup_from" property="pickupFrom" jdbcType="TIMESTAMP"/>
+        <result column="pickup_until" property="pickupUntil" jdbcType="TIMESTAMP"/>
+        <result column="allow_skill" property="allowSkill" jdbcType="INTEGER"/>
+        <result column="lock_kind" property="lockKind" jdbcType="VARCHAR"/>
+        <result column="lock_ref_id" property="lockRefId" jdbcType="BIGINT"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- B03 幂等判定：按物主隔离 + 不过滤 is_deleted，理由见 ItemMapper#selectByBatchKey 注释 -->
+    <select id="selectByBatchKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `item`
+        WHERE batch_key = #{batchKey}
+          AND owner_id = #{ownerId}
+        ORDER BY batch_pos ASC, id ASC
+    </select>
+
+    <select id="countActiveAndPendingByOwner" resultType="int">
+        SELECT COUNT(*)
+        FROM `item`
+        WHERE owner_id = #{ownerId}
+          AND is_deleted = 0
+          AND status IN (0, 1)
+    </select>
+
+    <select id="selectConsignAvgPrice" resultType="java.math.BigDecimal">
+        SELECT AVG(price)
+        FROM `item`
+        WHERE category_id = #{categoryId}
+          AND trade_mode = 'consign'
+          AND status IN (1, 3)
+          AND is_deleted = 0
+          AND create_time &gt;= #{since}
+    </select>
+
+    <select id="selectMyItems" resultMap="MyItemResultMap">
+        SELECT i.id, i.title, i.category_id, c.category_name, i.condition_level, i.trade_mode, i.price,
+               i.expect_item, i.campus, i.trade_place, i.cover_url, i.status, i.view_count,
+               i.listing_kind, i.urgent_until, i.batch_key, i.batch_pos, i.pickup_from, i.pickup_until,
+               i.allow_skill, i.lock_kind, i.lock_ref_id, i.create_time, i.update_time
+        FROM `item` i
+        LEFT JOIN `category` c ON c.id = i.category_id
+        WHERE i.owner_id = #{ownerId}
+          AND i.is_deleted = 0
+        <if test="status != null">AND i.status = #{status}</if>
+        <if test="batchKey != null and batchKey != ''">AND i.batch_key = #{batchKey}</if>
+        ORDER BY i.create_time DESC, i.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countMyItems" resultType="long">
+        SELECT COUNT(*)
+        FROM `item`
+        WHERE owner_id = #{ownerId}
+          AND is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+        <if test="batchKey != null and batchKey != ''">AND batch_key = #{batchKey}</if>
+    </select>
+
+    <select id="selectDetailById" resultMap="DetailResultMap">
+        SELECT i.id, i.owner_id, i.title, i.category_id, c.category_name, i.condition_level, i.trade_mode,
+               i.expect_item, i.price, i.campus, i.trade_place, i.description, i.cover_url, i.status,
+               i.view_count, i.is_deleted, i.create_time, i.update_time, i.listing_kind, i.urgent_until,
+               i.batch_key, i.batch_pos, i.pickup_from, i.pickup_until, i.allow_skill,
+               i.lock_kind, i.lock_ref_id,
+               u.real_name AS owner_name, u.credit_score AS owner_credit,
+               u.campus AS owner_campus, u.college AS owner_college
+        FROM `item` i
+        LEFT JOIN `category` c ON c.id = i.category_id
+        JOIN `user` u ON u.id = i.owner_id
+        WHERE i.id = #{id}
+    </select>
+
+    <select id="countBatchRemaining" resultType="int">
+        SELECT COUNT(*)
+        FROM `item`
+        WHERE batch_key = #{batchKey}
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <!-- X03 回源：按校区取在售热门；排序片段由 SortWhitelist 的 hot 分支提供 -->
+    <select id="selectHotPage" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+        <if test="campus != null and campus != ''">
+            AND i.campus = #{campus}
+        </if>
+        ORDER BY ${orderBySql}
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countHot" resultType="long">
+        SELECT COUNT(*)
+        FROM `item` i
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+        <if test="campus != null and campus != ''">
+            AND i.campus = #{campus}
+        </if>
+    </select>
+
+    <!-- X03 缓存命中：只对坐标窗口内的 id 回库复核，状态/删除/校区条件仍在 SQL 中执行 -->
+    <select id="selectOnSaleByIds" resultMap="SummaryResultMap">
+        SELECT <include refid="Summary_Column_List"/>
+        FROM `item` i
+        JOIN `user` u ON i.owner_id = u.id
+        WHERE i.is_deleted = 0
+          AND i.status = 1
+          AND (i.listing_kind &lt;&gt; 'wanted' OR i.urgent_until &gt;= NOW())
+          AND i.id IN
+        <foreach collection="ids" item="itemId" open="(" separator="," close=")">
+            #{itemId}
+        </foreach>
+        <if test="campus != null and campus != ''">
+            AND i.campus = #{campus}
+        </if>
+        ORDER BY ${orderBySql}
+    </select>
+
+    <!--
+      B04 白名单字段更新。SET 子句刻意不含 owner_id / status / view_count / create_time /
+      batch_key / batch_pos；WHERE 的 status IN (0,1,4) 与 ItemStateMachine 的可编辑集保持一致，
+      作为「先查后写」竞态的兜底（命中 0 行即视为状态已变化）。
+    -->
+    <update id="updateEditableById" parameterType="com.csu.loop.entity.Item">
+        UPDATE `item`
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="categoryId != null">category_id = #{categoryId},</if>
+            <if test="conditionLevel != null">condition_level = #{conditionLevel},</if>
+            <if test="tradeMode != null">trade_mode = #{tradeMode},</if>
+            <if test="expectItem != null">expect_item = #{expectItem},</if>
+            <if test="price != null">price = #{price},</if>
+            <if test="campus != null">campus = #{campus},</if>
+            <if test="tradePlace != null">trade_place = #{tradePlace},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="coverUrl != null">cover_url = #{coverUrl},</if>
+            <if test="listingKind != null">listing_kind = #{listingKind},</if>
+            <if test="urgentUntil != null">urgent_until = #{urgentUntil},</if>
+            <if test="pickupFrom != null">pickup_from = #{pickupFrom},</if>
+            <if test="pickupUntil != null">pickup_until = #{pickupUntil},</if>
+            <if test="allowSkill != null">allow_skill = #{allowSkill},</if>
+        </set>
+        WHERE id = #{id}
+          AND owner_id = #{ownerId}
+          AND is_deleted = 0
+          AND status IN (0, 1, 4)
+    </update>
+
+    <update id="updateStatusGuarded">
+        UPDATE `item`
+        SET status = #{toStatus}
+        WHERE id = #{id}
+          AND owner_id = #{ownerId}
+          AND is_deleted = 0
+          AND status = #{fromStatus}
+    </update>
+
+    <update id="markDeletedGuarded">
+        UPDATE `item`
+        SET is_deleted = 1
+        WHERE id = #{id}
+          AND owner_id = #{ownerId}
+          AND is_deleted = 0
+          AND status = #{fromStatus}
+    </update>
+
+    <!-- 只动 view_count，绝不触碰 create_time -->
+    <update id="incrementViewCount">
+        UPDATE `item`
+        SET view_count = view_count + 1
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+    <!-- ================= 模块（三）双模式流转条件锁与解锁 ================= -->
+
+    <update id="lockItemByOrder">
+        UPDATE `item`
+        SET status = 2, lock_kind = 'order', lock_ref_id = #{orderId}, update_time = NOW()
+        WHERE id = #{itemId} AND status = 1 AND is_deleted = 0 AND lock_kind IS NULL
+    </update>
+
+    <update id="unlockItemByOrder">
+        UPDATE `item`
+        SET status = 1, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE id = #{itemId} AND status = 2 AND lock_kind = 'order' AND lock_ref_id = #{orderId} AND is_deleted = 0
+    </update>
+
+    <update id="finishItemsByOrder">
+        UPDATE `item`
+        SET status = 3, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE status = 2 AND lock_kind = 'order' AND lock_ref_id = #{orderId} AND is_deleted = 0
+    </update>
+
+    <select id="selectByLockRef" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM `item`
+        WHERE lock_kind = 'order' AND lock_ref_id = #{orderId} AND is_deleted = 0
+        ORDER BY id
+    </select>
+
+    <!-- ================= 模块（五）闲置快捐通道条件锁与解锁 ================= -->
+
+    <update id="lockItemByDonation">
+        UPDATE `item`
+        SET status = 2, lock_kind = 'donation', lock_ref_id = #{donationId}, update_time = NOW()
+        WHERE id = #{itemId} AND owner_id = #{ownerId} AND status = 1 AND is_deleted = 0 AND lock_kind IS NULL
+    </update>
+
+    <update id="unlockItemByDonation">
+        UPDATE `item`
+        SET status = 1, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE id = #{itemId} AND status = 2 AND lock_kind = 'donation' AND lock_ref_id = #{donationId} AND is_deleted = 0
+    </update>
+
+    <update id="finishItemByDonation">
+        UPDATE `item`
+        SET status = 3, lock_kind = NULL, lock_ref_id = NULL, update_time = NOW()
+        WHERE status = 2 AND lock_kind = 'donation' AND lock_ref_id = #{donationId} AND is_deleted = 0
     </update>
 
 </mapper>

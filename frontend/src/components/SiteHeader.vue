@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Search, MessageCircle, Bell, Heart, Plus, MapPin, ChevronDown, Menu } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useAuthStore } from '../stores/auth'
 
 defineProps<{
   active: string
@@ -17,14 +18,22 @@ const emit = defineEmits<{
 }>()
 
 const mobileMenu = ref(false)
-const tabs = [
+const auth = useAuthStore()
+const publicTabs = [
   { id: 'market', label: '闲置广场' },
   { id: 'skills', label: '技能互助' },
   { id: 'donate', label: '闲置快捐' },
   { id: 'urgent', label: '加急专区' },
   { id: 'events', label: '换物集市' },
-  { id: 'exchange', label: '我的流转' },
 ]
+const tabs = computed(() => {
+  if (auth.isAdmin) return [
+    { id: 'admin', label: '运营看板' }, { id: 'admin-audit', label: '身份复核' },
+  ]
+  if (auth.isClub) return [{ id: 'club', label: '社团捐赠工作台' }]
+  return auth.isVerifiedStudent ? [...publicTabs, { id: 'exchange', label: '我的流转' }] : publicTabs
+})
+const avatar = computed(() => (auth.user?.realName || auth.user?.username)?.slice(0, 1))
 
 function navigate(page: string) {
   mobileMenu.value = false
@@ -50,10 +59,11 @@ function navigate(page: string) {
 
       <div class="header-tools">
         <button class="campus-picker" type="button" title="演示校区：中南大学" @click="navigate('market')"><MapPin :size="17" /><span>中南大学</span><ChevronDown :size="13" /></button>
-        <button class="icon-button" type="button" aria-label="我的收藏" @click="navigate('profile')"><Heart :size="20" /><span v-if="favoriteCount" class="tiny-indicator" /></button>
-        <button class="icon-button" :class="{ active: active === 'messages' }" type="button" aria-label="进入站内私信页面" @click="emit('chat')"><MessageCircle :size="20" /><span v-if="unreadCount" class="unread-count">{{ unreadCount }}</span></button>
-        <button class="icon-button" type="button" aria-label="通知" @click="emit('notifications')"><Bell :size="20" /><span class="tiny-indicator" /></button>
-        <button class="avatar-button" type="button" aria-label="个人中心" @click="navigate('profile')"><span>瑞</span></button>
+        <button v-if="auth.isVerifiedStudent" class="icon-button" type="button" aria-label="我的收藏" @click="navigate('profile')"><Heart :size="20" /><span v-if="favoriteCount" class="tiny-indicator" /></button>
+        <button v-if="auth.isVerifiedStudent" class="icon-button" :class="{ active: active === 'messages' }" type="button" aria-label="进入站内私信页面" @click="emit('chat')"><MessageCircle :size="20" /><span v-if="unreadCount" class="unread-count">{{ unreadCount }}</span></button>
+        <button v-if="auth.isVerifiedStudent" class="icon-button" type="button" aria-label="通知" @click="emit('notifications')"><Bell :size="20" /><span class="tiny-indicator" /></button>
+        <button v-if="avatar" class="avatar-button" type="button" aria-label="个人中心" @click="navigate('profile')"><span>{{ avatar }}</span></button>
+        <button v-else class="auth-secondary" type="button" @click="navigate('login')">登录</button>
       </div>
     </div>
 
@@ -63,7 +73,7 @@ function navigate(page: string) {
         <div class="nav-tabs" :class="{ 'is-open': mobileMenu }">
           <button v-for="tab in tabs" :key="tab.id" type="button" class="nav-tab" :class="{ active: active === tab.id || (active === 'detail' && tab.id === 'market') }" @click="navigate(tab.id)">{{ tab.label }}</button>
         </div>
-        <button class="publish-top" type="button" @click="navigate('publish')"><Plus :size="17" :stroke-width="2.5" /> 发布闲置</button>
+        <button v-if="!auth.isClub && !auth.isAdmin" class="publish-top" type="button" @click="navigate('publish')"><Plus :size="17" :stroke-width="2.5" /> 发布闲置</button>
       </div>
     </nav>
   </header>

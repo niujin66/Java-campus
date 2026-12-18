@@ -16,7 +16,11 @@ spring:
     username: noreply@example.edu.cn
     password: your_mail_auth_code
     properties:
+      mail.smtp.auth: true
       mail.smtp.ssl.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 app:
   upload-root: D:/data/campus-loop/upload

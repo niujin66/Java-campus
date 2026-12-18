@@ -1,5 +1,43 @@
 -- 校园闲置互助流转平台 MySQL 8.4 LTS 数据库建表脚本 (V1.5)
 -- 与《需求开发概要设计说明书 V1.5》第五章及《需求详细设计文档（DDD）V1.5》第五章保持一致。
+--
+-- 可重入包装（公共基础模块对齐新增；下方 17 张表 DDL 未做任何增删改）：
+--   1. 前置建库：字符集 utf8mb4、排序规则 utf8mb4_0900_ai_ci；
+--   2. 前置 SET NAMES utf8mb4：Windows 客户端默认 gbk，缺此句会以 gbk 解析本文件导致中文写入越界；
+--   3. 事务隔离级别 READ COMMITTED：会话级立即生效；需持久生效由 DBA 执行一次
+--      SET PERSIST transaction_isolation = 'READ-COMMITTED';
+--   4. 前置 DROP TABLE IF EXISTS：脚本可重复执行不报错（会清空演示库既有数据后重建）；
+--   5. 表名、列名、索引与 CHECK 约束全部与《详细设计 DDD V1.5》第五章 attachments/schema.sql 一致。
+
+CREATE DATABASE IF NOT EXISTS `campus_loop`
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_0900_ai_ci;
+USE `campus_loop`;
+
+SET NAMES utf8mb4;
+SET SESSION transaction_isolation = 'READ-COMMITTED';
+
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `trade_message`;
+DROP TABLE IF EXISTS `trade_thread`;
+DROP TABLE IF EXISTS `activity_join`;
+DROP TABLE IF EXISTS `activity`;
+DROP TABLE IF EXISTS `stat_daily`;
+DROP TABLE IF EXISTS `oper_log`;
+DROP TABLE IF EXISTS `report`;
+DROP TABLE IF EXISTS `notify`;
+DROP TABLE IF EXISTS `review`;
+DROP TABLE IF EXISTS `credit_log`;
+DROP TABLE IF EXISTS `donation`;
+DROP TABLE IF EXISTS `exchange_order`;
+DROP TABLE IF EXISTS `skill`;
+DROP TABLE IF EXISTS `item_image`;
+DROP TABLE IF EXISTS `item`;
+DROP TABLE IF EXISTS `category`;
+DROP TABLE IF EXISTS `user`;
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- 以下 17 张表 DDL 与《详细设计 DDD V1.5》第五章 attachments/schema.sql 逐字一致
 
 CREATE TABLE `user` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT '主键自增',
