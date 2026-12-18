@@ -2,7 +2,8 @@ import { apiGet, apiPost } from './http'
 import type { Page } from './order'
 
 /**
- * 技能交换板块（B14～B17 / X16）接口封装
+ * 技能交换板块（B14～B17 / X16 / 关闭与配额）接口封装
+ * 对齐后端 SkillController / SkillSummaryVO / SkillDetailVO / SkillQuotaVO
  */
 export interface SkillSummary {
   skillId: number
@@ -12,17 +13,20 @@ export interface SkillSummary {
   skillType: number
   level: string | null
   status: number
-  expectSkill: string | null
-  publisherName: string | null
-  campus: string | null
-  createTime: string | null
 }
 
 export interface SkillDetail extends SkillSummary {
   description: string | null
+  expectSkill: string | null
   complementary: boolean
-  complementaryReasons: string[]
-  creditScore: number | null
+  matchReasons: string[]
+}
+
+export interface SkillQuota {
+  offerUsed: number
+  offerLimit: number
+  wantedUsed: number
+  wantedLimit: number
 }
 
 export interface SkillPublishInput {
@@ -33,7 +37,7 @@ export interface SkillPublishInput {
   expectSkill?: string
 }
 
-export interface SkillPublishResult {
+export interface SkillResult {
   skillId: number
   status: number
 }
@@ -53,17 +57,19 @@ export function skillTypeLabel(skillType: number): string {
   return skillType === 1 ? '我能提供' : '我需要'
 }
 
-/** B15 公开技能分页列表 */
+/** B15 公开技能分页列表（支持方向、熟练度、关键词、仅看互补过滤） */
 export const fetchSkillList = (params: {
   page?: number
   pageSize?: number
   keyword?: string
   skillType?: number
+  level?: string
+  onlyComplementary?: boolean
 } = {}) => apiGet<Page<SkillSummary>>('/skill/list', { params })
 
 /** B14 发布技能 */
 export const publishSkill = (input: SkillPublishInput) =>
-  apiPost<SkillPublishResult>('/skill/publish', input)
+  apiPost<SkillResult>('/skill/publish', input)
 
 /** B16 技能详情与互补分析 */
 export const fetchSkillDetail = (skillId: number) =>
@@ -77,5 +83,9 @@ export const inviteSkill = (input: SkillInviteInput) =>
 export const respondSkillInvite = (notifyId: number, decision: 'accept' | 'decline') =>
   apiPost<SkillInviteResult>('/skill/invite/respond', { notifyId, decision })
 
-/** 查询本人有效技能 */
-export const fetchMySkills = () => apiGet<SkillSummary[]>('/skill/my')
+/** 关闭本人发布的技能 */
+export const closeSkill = (skillId: number) =>
+  apiPost<SkillResult>('/skill/close', { skillId })
+
+/** 查询本人当前两方向有效技能配额（最多各 3 条） */
+export const fetchSkillQuota = () => apiGet<SkillQuota>('/skill/quota')

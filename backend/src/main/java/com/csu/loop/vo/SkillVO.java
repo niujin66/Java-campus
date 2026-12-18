@@ -1,17 +1,18 @@
 package com.csu.loop.vo;
 
 /**
- * B14 发布技能返回结果
+ * 技能发布/关闭结果。
  */
-public class SkillPublishResultVO {
+public class SkillVO {
 
     private Long skillId;
+
     private Integer status;
 
-    public SkillPublishResultVO() {
+    public SkillVO() {
     }
 
-    public SkillPublishResultVO(Long skillId, Integer status) {
+    public SkillVO(Long skillId, Integer status) {
         this.skillId = skillId;
         this.status = status;
     }

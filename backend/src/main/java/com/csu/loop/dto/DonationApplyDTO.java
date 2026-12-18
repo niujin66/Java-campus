@@ -1,21 +1,21 @@
-package com.csu.loop.dto.donation;
+package com.csu.loop.dto;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * B18 提交闲置捐赠申请参数
+ * B18 闲置快捐申请入参。
  */
 public class DonationApplyDTO {
 
-    @NotNull(message = "捐赠物品编号不能为空")
+    @NotNull(message = "物品ID不能为空")
     private Long itemId;
 
-    @NotNull(message = "接收社团编号不能为空")
+    @NotNull(message = "接收社团不能为空")
     private Long clubId;
 
     @NotNull(message = "申报数量不能为空")
-    @Min(value = 1, message = "申报数量须为正整数")
+    @Min(value = 1, message = "申报数量必须大于0")
     private Integer declaredQty;
 
     public Long getItemId() {

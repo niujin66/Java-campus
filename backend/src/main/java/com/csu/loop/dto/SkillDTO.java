@@ -1,4 +1,4 @@
-package com.csu.loop.dto.skill;
+package com.csu.loop.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -7,27 +7,28 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * B14 发布技能请求参数
+ * B14 发布技能入参。
  */
-public class SkillPublishDTO {
+public class SkillDTO {
 
     @NotBlank(message = "技能名称不能为空")
-    @Size(max = 50, message = "技能名称不能超过 50 字")
+    @Size(min = 2, max = 50, message = "技能名称长度需为2~50字")
     private String skillName;
 
     /** 1 我能提供 / 2 我需要 */
     @NotNull(message = "技能方向不能为空")
-    @Min(value = 1, message = "技能方向仅支持 1(提供) 或 2(需求)")
-    @Max(value = 2, message = "技能方向仅支持 1(提供) 或 2(需求)")
+    @Min(value = 1, message = "技能方向只能为1（我能提供）或2（我需要）")
+    @Max(value = 2, message = "技能方向只能为1（我能提供）或2（我需要）")
     private Integer skillType;
 
-    @Size(max = 20, message = "熟练度不能超过 20 字")
+    /** 入门 / 熟练 / 精通 */
+    @Size(max = 20, message = "熟练程度长度不能超过20字")
     private String level;
 
-    @Size(max = 500, message = "技能说明不能超过 500 字")
+    @Size(max = 500, message = "技能说明长度不能超过500字")
     private String description;
 
-    @Size(max = 100, message = "期望交换的技能不能超过 100 字")
+    @Size(max = 100, message = "期望交换技能长度不能超过100字")
     private String expectSkill;
 
     public String getSkillName() {

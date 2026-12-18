@@ -1,24 +1,23 @@
-package com.csu.loop.dto.donation;
+package com.csu.loop.dto;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * B20 社团审核捐赠请求参数
+ * B20 捐赠审核入参。
  */
 public class DonationAuditDTO {
 
-    @NotNull(message = "捐赠单编号不能为空")
+    @NotNull(message = "捐赠申请ID不能为空")
     private Long donationId;
 
-    @NotNull(message = "审核结果 pass 不能为空")
+    /** true 通过 / false 驳回 */
+    @NotNull(message = "审核结果不能为空")
     private Boolean pass;
 
-    /** 审核通过时必填：1 <= receivedQty <= declaredQty */
     private Integer receivedQty;
 
-    /** 审核驳回时必填 */
-    @Size(max = 255, message = "审核意见不能超过 255 字")
+    @Size(max = 255, message = "审核意见长度不能超过255字")
     private String remark;
 
     public Long getDonationId() {

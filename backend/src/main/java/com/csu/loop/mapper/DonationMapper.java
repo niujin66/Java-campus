@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 数据表 donation Mapper（含 B19 权限列表、B20 审核 CAS、X11 发放 CAS、X12 令牌验真、X17 台账导出）
+ * 数据表 donation Mapper
  */
 public interface DonationMapper {
 
@@ -17,36 +17,48 @@ public interface DonationMapper {
 
     int updateById(Donation record);
 
-    /** B19 分范围列表（社团仅本社团 / 捐赠人仅本人 / 管理员全局） */
-    List<Donation> selectListByScope(@Param("clubId") Long clubId,
-                                     @Param("donorId") Long donorId,
-                                     @Param("auditStatus") Integer auditStatus);
+    int countByCertificateNo(@Param("certificateNo") String certificateNo);
 
-    /** X12 凭证公开验真令牌查询 */
+    int countByVerifyToken(@Param("verifyToken") String verifyToken);
+
+    /** 审核通过：仅所属社团且待审状态可更新，audit_status 0 -> 1 */
+    int approveAudit(@Param("id") Long id,
+                     @Param("clubId") Long clubId,
+                     @Param("auditUser") String auditUser,
+                     @Param("auditTime") LocalDateTime auditTime,
+                     @Param("auditRemark") String auditRemark,
+                     @Param("receivedQty") Integer receivedQty,
+                     @Param("certificateNo") String certificateNo,
+                     @Param("verifyToken") String verifyToken);
+
+    /** 审核驳回：仅所属社团且待审状态可更新，audit_status 0 -> 2 */
+    int rejectAudit(@Param("id") Long id,
+                    @Param("clubId") Long clubId,
+                    @Param("auditUser") String auditUser,
+                    @Param("auditTime") LocalDateTime auditTime,
+                    @Param("auditRemark") String auditRemark);
+
+    /** 发放登记：乐观锁校验 expectedTotal 且累计不得超过实收，追加 JSON 日志 */
+    int addDistribution(@Param("id") Long id,
+                        @Param("qty") int qty,
+                        @Param("expectedTotal") int expectedTotal,
+                        @Param("by") String by,
+                        @Param("dest") String dest,
+                        @Param("requestKey") String requestKey,
+                        @Param("afterTotal") int afterTotal,
+                        @Param("timeText") String timeText,
+                        @Param("now") LocalDateTime now);
+
     Donation selectByVerifyToken(@Param("verifyToken") String verifyToken);
 
-    /** B20 审核条件更新（仅待审状态下本接收社团可审核） */
-    int updateAuditConditionally(@Param("id") Long id,
-                               @Param("clubId") Long clubId,
-                               @Param("expectedStatus") Integer expectedStatus,
-                               @Param("targetStatus") Integer targetStatus,
-                               @Param("auditUser") String auditUser,
-                               @Param("auditTime") LocalDateTime auditTime,
-                               @Param("auditRemark") String auditRemark,
-                               @Param("receivedQty") Integer receivedQty,
-                               @Param("certificateNo") String certificateNo,
-                               @Param("verifyToken") String verifyToken);
+    long countList(@Param("clubId") Long clubId, @Param("auditStatus") Integer auditStatus);
 
-    /** X11 分批发放累计数量 CAS 更新 */
-    int updateDistributionConditionally(@Param("id") Long id,
-                                      @Param("clubId") Long clubId,
-                                      @Param("expectedTotal") Integer expectedTotal,
-                                      @Param("distributedTotal") Integer distributedTotal,
-                                      @Param("distributedAt") LocalDateTime distributedAt,
-                                      @Param("distributionLog") String distributionLog);
+    List<Donation> selectList(@Param("clubId") Long clubId,
+                              @Param("auditStatus") Integer auditStatus,
+                              @Param("offset") int offset,
+                              @Param("size") int size);
 
-    /** X17 社团/管理员捐赠台账导出查询 */
-    List<Donation> selectLedgerRows(@Param("clubId") Long clubId,
-                                    @Param("startTime") LocalDateTime startTime,
-                                    @Param("endTime") LocalDateTime endTime);
+    List<Donation> selectForLedger(@Param("clubId") Long clubId,
+                                   @Param("startTime") LocalDateTime startTime,
+                                   @Param("endTime") LocalDateTime endTime);
 }

@@ -1,28 +1,29 @@
 package com.csu.loop.vo;
 
-import java.time.LocalDateTime;
-
 /**
- * B19 捐赠记录摘要视图
+ * B19 捐赠列表数据投影。
  */
 public class DonationSummaryVO {
 
     private Long donationId;
+
     private Long itemId;
-    private String itemTitle;
+
     private Long donorId;
+
     private Long clubId;
-    private String clubName;
+
     private Integer auditStatus;
-    private Integer declaredQty;
+
     private Integer receivedQty;
+
     private Integer distributedQty;
+
     private String certificateNo;
-    private String verifyToken;
-    private String auditRemark;
-    private LocalDateTime auditTime;
-    private LocalDateTime distributedAt;
-    private LocalDateTime createTime;
+
+    private String auditTime;
+
+    private Integer declaredQty;
 
     public Long getDonationId() {
         return donationId;
@@ -38,14 +39,6 @@ public class DonationSummaryVO {
 
     public void setItemId(Long itemId) {
         this.itemId = itemId;
-    }
-
-    public String getItemTitle() {
-        return itemTitle;
-    }
-
-    public void setItemTitle(String itemTitle) {
-        this.itemTitle = itemTitle;
     }
 
     public Long getDonorId() {
@@ -64,28 +57,12 @@ public class DonationSummaryVO {
         this.clubId = clubId;
     }
 
-    public String getClubName() {
-        return clubName;
-    }
-
-    public void setClubName(String clubName) {
-        this.clubName = clubName;
-    }
-
     public Integer getAuditStatus() {
         return auditStatus;
     }
 
     public void setAuditStatus(Integer auditStatus) {
         this.auditStatus = auditStatus;
-    }
-
-    public Integer getDeclaredQty() {
-        return declaredQty;
-    }
-
-    public void setDeclaredQty(Integer declaredQty) {
-        this.declaredQty = declaredQty;
     }
 
     public Integer getReceivedQty() {
@@ -112,43 +89,19 @@ public class DonationSummaryVO {
         this.certificateNo = certificateNo;
     }
 
-    public String getVerifyToken() {
-        return verifyToken;
-    }
-
-    public void setVerifyToken(String verifyToken) {
-        this.verifyToken = verifyToken;
-    }
-
-    public String getAuditRemark() {
-        return auditRemark;
-    }
-
-    public void setAuditRemark(String auditRemark) {
-        this.auditRemark = auditRemark;
-    }
-
-    public LocalDateTime getAuditTime() {
+    public String getAuditTime() {
         return auditTime;
     }
 
-    public void setAuditTime(LocalDateTime auditTime) {
+    public void setAuditTime(String auditTime) {
         this.auditTime = auditTime;
     }
 
-    public LocalDateTime getDistributedAt() {
-        return distributedAt;
+    public Integer getDeclaredQty() {
+        return declaredQty;
     }
 
-    public void setDistributedAt(LocalDateTime distributedAt) {
-        this.distributedAt = distributedAt;
-    }
-
-    public LocalDateTime getCreateTime() {
-        return createTime;
-    }
-
-    public void setCreateTime(LocalDateTime createTime) {
-        this.createTime = createTime;
+    public void setDeclaredQty(Integer declaredQty) {
+        this.declaredQty = declaredQty;
     }
 }

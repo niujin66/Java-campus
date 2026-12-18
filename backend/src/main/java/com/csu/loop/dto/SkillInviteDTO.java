@@ -1,22 +1,22 @@
-package com.csu.loop.dto.skill;
+package com.csu.loop.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * B17 发起技能互换邀约请求参数
+ * B17 技能邀约入参。
  */
 public class SkillInviteDTO {
 
-    @NotNull(message = "目标技能编号不能为空")
+    @NotNull(message = "技能ID不能为空")
     private Long skillId;
 
-    @Size(max = 300, message = "邀约留言不能超过 300 字")
+    @Size(max = 300, message = "邀约留言长度不能超过300字")
     private String message;
 
-    @NotBlank(message = "requestKey 不能为空")
-    @Size(max = 36, message = "requestKey 长度不能超过 36")
+    @NotBlank(message = "请求幂等键不能为空")
+    @Size(max = 36, message = "请求幂等键长度不能超过36位")
     private String requestKey;
 
     public Long getSkillId() {

@@ -1,4 +1,4 @@
-package com.csu.loop.dto.donation;
+package com.csu.loop.dto;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -6,27 +6,27 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * X11 社团登记累计发放数量请求参数
+ * X11 捐赠发放登记入参。
  */
 public class DonationDistributeDTO {
 
-    @NotNull(message = "捐赠单编号不能为空")
+    @NotNull(message = "捐赠申请ID不能为空")
     private Long donationId;
 
-    @NotNull(message = "累计发放总数不能为空")
-    @Min(value = 1, message = "累计发放数量须大于 0")
+    @NotNull(message = "本次发放数量不能为空")
+    @Min(value = 1, message = "本次发放数量必须大于0")
     private Integer distributedTotal;
 
-    @NotNull(message = "乐观锁 expectedTotal 不能为空")
-    @Min(value = 0, message = "expectedTotal 不能为负数")
+    @NotNull(message = "期望累计发放数不能为空")
+    @Min(value = 0, message = "期望累计发放数不能小于0")
     private Integer expectedTotal;
 
     @NotBlank(message = "发放去向不能为空")
-    @Size(max = 100, message = "发放去向不能超过 100 字")
+    @Size(max = 200, message = "发放去向长度不能超过200字")
     private String destination;
 
-    @NotBlank(message = "requestKey 不能为空")
-    @Size(max = 36, message = "requestKey 长度不能超过 36")
+    @NotBlank(message = "请求幂等键不能为空")
+    @Size(max = 36, message = "请求幂等键长度不能超过36位")
     private String requestKey;
 
     public Long getDonationId() {

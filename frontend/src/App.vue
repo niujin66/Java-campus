@@ -19,6 +19,7 @@ import ClubDonationView from './views/ClubDonationView.vue'
 import DonationCertView from './views/DonationCertView.vue'
 import CommunityView from './views/CommunityView.vue'
 import ProfileView from './views/ProfileView.vue'
+import CreditArchiveView from './views/CreditArchiveView.vue'
 import LoginView from './views/LoginView.vue'
 import IdentityReviewView from './views/IdentityReviewView.vue'
 import { listings, type Listing } from './data/items'
@@ -34,13 +35,13 @@ const pages: Record<string, string> = {
   'item-detail': 'detail', 'my-items': 'my-items', 'order-create': 'order-create-view',
   'order-detail': 'order-detail-view', 'order-appoint': 'order-appoint-view', orders: 'exchange',
   'skill-hall': 'skill-hall', 'skill-detail': 'skill-detail', 'donation-apply': 'donation-apply',
-  'donation-cert': 'donation-cert', 'club-donation': 'club', 'credit-archive': 'profile',
+  'donation-cert': 'donation-cert', 'club-donation': 'club', 'credit-archive': 'credit',
   'admin-stats': 'admin', 'admin-audit': 'admin-audit', activities: 'events',
   login: 'login', publish: 'publish', profile: 'profile', messages: 'messages',
   urgent: 'urgent', donate: 'donation-apply',
 }
 const destinations: Record<string, RouteLocationRaw> = {
-  market: '/', login: '/login', publish: '/publish', profile: '/profile', messages: '/messages',
+  market: '/', login: '/login', publish: '/publish', profile: '/profile', credit: '/credit', messages: '/messages',
   'my-items': '/my-items',
   skills: '/skills', donate: '/donate', urgent: '/urgent', events: '/activities', exchange: '/orders',
   admin: '/admin/stats', 'admin-audit': '/admin/audit', club: '/club/donation',
@@ -230,7 +231,8 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
     <OrderCreateView v-else-if="page === 'order-create-view'" :item-id="activeItemId || String(route.params.itemId ?? '')" :item-title="activeItem?.title" :item-price="activeItem?.price ?? null" :item-campus="activeItem?.campus" :item-seller="activeItem?.seller" @back="navigate('market')" @created="openOrder" @toast="showToast" />
     <OrderDetailView v-else-if="page === 'order-detail-view'" :order-id="String(route.params.id ?? '')" @back="navigate('profile')" @toast="showToast" />
     <OrderAppointView v-else-if="page === 'order-appoint-view'" :order-id="String(route.params.id ?? '')" @back="backFromAppoint" @toast="showToast" />
-    <ProfileView v-else-if="page === 'profile'" :items="allItems" :favorites="favorites" @switch="navigate" @detail="openDetail" @favorite="toggleFavorite" @chat="openChat" @toast="showToast" />
+    <ProfileView v-else-if="page === 'profile'" />
+    <CreditArchiveView v-else-if="page === 'credit'" />
     <MessagesView v-else-if="page === 'messages'" :items="allItems" :initial-item-id="messageTargetId" @back="navigate('market')" @detail="openDetail" @toast="showToast" @unread="unreadCount = $event" @open-order="openOrder" />
     <IdentityReviewView v-else-if="page === 'admin-audit' && auth.isAdmin" />
     <SkillHallView v-else-if="page === 'skill-hall'" @back="navigate('market')" @toast="showToast" />

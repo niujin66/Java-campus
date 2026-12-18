@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  AlertCircle, ArrowLeft, BadgeCheck, Check, ChevronRight, HandHeart, Loader2, MapPin, Send, Sparkles, UserRound,
+  AlertCircle, ArrowLeft, BadgeCheck, Check, ChevronRight, HandHeart, Loader2, Send, Sparkles, UserRound,
 } from 'lucide-vue-next'
 import { ApiError } from '../api/http'
 import { fetchSkillDetail, inviteSkill, skillTypeLabel, type SkillDetail } from '../api/skill'
@@ -101,7 +101,7 @@ watch(activeSkillId, () => {
         </div>
         <div class="order-head-badges">
           <span v-if="skill.complementary" class="order-status done"><Sparkles :size="14" /> 高度互补</span>
-          <span class="role-chip"><UserRound :size="14" /> {{ skill.publisherName || '校园同学' }}</span>
+          <span class="role-chip"><UserRound :size="14" /> 发布同学 #{{ skill.userId }}</span>
         </div>
       </div>
 
@@ -109,8 +109,7 @@ watch(activeSkillId, () => {
         <section class="order-panel">
           <h2><HandHeart :size="18" /> 技能与期望说明</h2>
           <dl class="order-facts">
-            <div><dt>发布人</dt><dd>{{ skill.publisherName || '—' }}（诚信分 {{ skill.creditScore ?? '—' }}）</dd></div>
-            <div><dt>所在校区</dt><dd><MapPin :size="14" /> {{ skill.campus || '中南大学' }}</dd></div>
+            <div><dt>发布用户编号</dt><dd>#{{ skill.userId }}</dd></div>
             <div><dt>期望交换技能</dt><dd>{{ skill.expectSkill || '具体可协商' }}</dd></div>
             <div><dt>详细说明</dt><dd>{{ skill.description || '对方暂未补充更多文字说明。' }}</dd></div>
           </dl>
@@ -118,11 +117,11 @@ watch(activeSkillId, () => {
 
         <section class="order-panel">
           <h2><BadgeCheck :size="18" /> 供需互补匹配分析</h2>
-          <ul v-if="skill.complementaryReasons.length" class="appoint-note-list">
-            <li v-for="(reason, idx) in skill.complementaryReasons" :key="idx">{{ reason }}</li>
+          <ul v-if="skill.matchReasons?.length" class="appoint-note-list">
+            <li v-for="(reason, idx) in skill.matchReasons" :key="idx">{{ reason }}</li>
           </ul>
           <p v-else class="order-panel-empty">
-            暂未命中直接供需互补项（仅双方供需方向相反且技能关键词匹配时判定为互补）。
+            暂未命中直接供需互补项（仅双方供需方向相反且技能关键词、熟练度或同校区匹配时给出具体依据）。
           </p>
         </section>
       </div>

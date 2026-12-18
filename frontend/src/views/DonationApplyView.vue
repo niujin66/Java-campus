@@ -6,11 +6,17 @@ import {
 } from 'lucide-vue-next'
 import { ApiError } from '../api/http'
 import {
-  applyDonation, donationStatusLabel, fetchDonationClubs, fetchDonationList,
-  type ClubOption, type DonationSummary,
+  applyDonation, DEFAULT_CLUB_OPTIONS, donationStatusLabel,
+  type DonationApplyResult,
 } from '../api/donation'
 import { fetchMyItems, type MyItemVO } from '../api/item'
 import { useAuthStore } from '../stores/auth'
+
+interface SubmittedRecord extends DonationApplyResult {
+  itemId: number
+  clubId: number
+  declaredQty: number
+}
 
 const props = defineProps<{ itemId?: string | number }>()
 const emit = defineEmits<{ back: []; toast: [text: string] }>()
@@ -18,16 +24,17 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const clubs = ref<ClubOption[]>([])
+const clubs = DEFAULT_CLUB_OPTIONS
 const myOnSaleItems = ref<MyItemVO[]>([])
 const selectedItemId = ref('')
-const selectedClubId = ref('')
+const selectedClubId = ref(String(clubs[0].clubId))
 const declaredQty = ref(1)
 const submitting = ref(false)
 const applyError = ref('')
 
-const donations = ref<DonationSummary[]>([])
+const recentSubmitted = ref<SubmittedRecord[]>([])
 const listLoading = ref(false)
+const lookupDonationId = ref('')
 
 const routeItemId = computed(() => String(props.itemId ?? route.params.itemId ?? ''))
 
@@ -35,22 +42,13 @@ async function init() {
   if (!auth.isVerifiedStudent) return
   listLoading.value = true
   try {
-    const [clubList, itemsPage, donationPage] = await Promise.all([
-      fetchDonationClubs().catch(() => []),
-      fetchMyItems({ page: 1, pageSize: 50, status: 1 }).catch(() => ({ list: [] })),
-      fetchDonationList({ page: 1, pageSize: 20 }).catch(() => ({ list: [] })),
-    ])
-    clubs.value = clubList
-    if (clubList.length && !selectedClubId.value) {
-      selectedClubId.value = String(clubList[0].clubId)
-    }
+    const itemsPage = await fetchMyItems({ page: 1, pageSize: 50, status: 1 }).catch(() => ({ list: [] }))
     myOnSaleItems.value = itemsPage.list.filter(item => item.status === 1 && !item.lockKind)
     if (/^\d+$/.test(routeItemId.value)) {
       selectedItemId.value = routeItemId.value
     } else if (myOnSaleItems.value.length && !selectedItemId.value) {
       selectedItemId.value = String(myOnSaleItems.value[0].id)
     }
-    donations.value = donationPage.list
   } finally {
     listLoading.value = false
   }
@@ -79,6 +77,12 @@ async function submit() {
       clubId: clubNum,
       declaredQty: declaredQty.value,
     })
+    recentSubmitted.value.unshift({
+      ...created,
+      itemId: itemNum,
+      clubId: clubNum,
+      declaredQty: declaredQty.value,
+    })
     emit('toast', `捐赠申请 #${created.donationId} 已提交，请按指引交至社团核验`)
     await init()
   } catch (err) {
@@ -88,12 +92,24 @@ async function submit() {
   }
 }
 
-function openCert(entry: DonationSummary) {
+function clubLabel(clubId: number): string {
+  return clubs.find(c => c.clubId === clubId)?.clubName ?? `社团 #${clubId}`
+}
+
+function openCert(donationId: number) {
   void router.push({
     name: 'donation-cert',
-    params: { id: String(entry.donationId) },
-    query: entry.verifyToken ? { token: entry.verifyToken } : undefined,
+    params: { id: String(donationId) },
   })
+}
+
+function openCertByInput() {
+  const id = Number(lookupDonationId.value.trim())
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    emit('toast', '请输入有效的正整数捐赠申请编号')
+    return
+  }
+  openCert(id)
 }
 
 function goVerifyPage() {
@@ -153,7 +169,6 @@ onMounted(() => { void init() })
           <div class="field">
             <label for="donClub">接收公益社团 <span>*</span></label>
             <select id="donClub" v-model="selectedClubId">
-              <option value="" disabled>选择校内社团</option>
               <option v-for="club in clubs" :key="club.clubId" :value="String(club.clubId)">
                 {{ club.clubName }}{{ club.campus ? ` · ${club.campus}` : '' }}
               </option>
@@ -176,21 +191,23 @@ onMounted(() => { void init() })
       </form>
 
       <aside class="order-panel">
-        <h2><Gift :size="18" /> 我的捐赠记录（B19）</h2>
-        <div v-if="listLoading" class="order-list-state"><Loader2 :size="20" class="order-spin" /> 加载中…</div>
-        <div v-else-if="!donations.length" class="order-panel-empty">还没有捐赠申请记录。</div>
+        <h2><Gift :size="18" /> 本次提交与凭证直达（B21 / X12）</h2>
+        <form style="display: flex; gap: 8px; margin-bottom: 12px;" @submit.prevent="openCertByInput">
+          <input v-model="lookupDonationId" placeholder="输入捐赠编号查看/下载电子凭证" style="flex: 1; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);" />
+          <button type="submit" class="btn-outline-blue">查看凭证</button>
+        </form>
+        <div v-if="listLoading" class="order-list-state"><Loader2 :size="20" class="order-spin" /> 同步在售物品…</div>
+        <div v-else-if="!recentSubmitted.length" class="order-panel-empty">
+          提交捐赠申请后会在此显示申请单号；社团审核通过后可凭单号下载 PDF 电子凭证或使用 verifyToken 公开验真。
+        </div>
         <div v-else class="order-list">
-          <div v-for="d in donations" :key="d.donationId" class="order-list-row" style="cursor: default;">
+          <div v-for="d in recentSubmitted" :key="d.donationId" class="order-list-row" style="cursor: default;">
             <span class="order-list-main">
-              <strong>{{ d.itemTitle || `物品 #${d.itemId}` }} → {{ d.clubName || `社团 #${d.clubId}` }}</strong>
-              <small>申报 {{ d.declaredQty }} · {{ donationStatusLabel(d.auditStatus) }}
-                <template v-if="d.receivedQty != null"> · 实收 {{ d.receivedQty }} · 已发 {{ d.distributedQty }}</template>
-              </small>
-              <small v-if="d.certificateNo" class="order-list-meta">凭证号 {{ d.certificateNo }}</small>
-              <small v-else-if="d.auditRemark" class="order-list-meta">意见：{{ d.auditRemark }}</small>
+              <strong>申请 #{{ d.donationId }}（物品 #{{ d.itemId }} → {{ clubLabel(d.clubId) }}）</strong>
+              <small>申报 {{ d.declaredQty }} 件 · {{ donationStatusLabel(d.auditStatus) }}</small>
             </span>
-            <button v-if="d.auditStatus === 1" type="button" class="btn-outline-blue" @click="openCert(d)">
-              <FileCheck2 :size="15" /> 电子凭证
+            <button type="button" class="btn-outline-blue" @click="openCert(d.donationId)">
+              <FileCheck2 :size="15" /> 凭证入口
             </button>
           </div>
         </div>
