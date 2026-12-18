@@ -45,6 +45,7 @@ public class LoginInterceptor implements HandlerInterceptor {
             "/api/health",
             "/api/item/search",
             "/api/item/detail",
+            "/api/item/recommend",
             "/api/item/hot",
             "/api/item/categories",
             "/api/skill/list",

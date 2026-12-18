@@ -4,12 +4,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -25,6 +29,40 @@ import java.util.Set;
 public class SafeRedisHelper {
 
     private static final Logger log = LoggerFactory.getLogger(SafeRedisHelper.class);
+
+    /**
+     * 带失败状态的读取结果。
+     *
+     * <p>推荐接口必须区分「Redis 正常返回但未命中」与「Redis 连接/超时」：
+     * 前者应继续计算推荐，后者必须置 {@code degraded=true} 并回源 MySQL。
+     * 普通读接口仍保持原返回契约，新增的推荐读接口使用本包装类型。
+     */
+    public static final class RedisRead<T> {
+
+        private final T value;
+        private final boolean unavailable;
+
+        private RedisRead(T value, boolean unavailable) {
+            this.value = value;
+            this.unavailable = unavailable;
+        }
+
+        public static <T> RedisRead<T> ok(T value) {
+            return new RedisRead<>(value, false);
+        }
+
+        public static <T> RedisRead<T> unavailable() {
+            return new RedisRead<>(null, true);
+        }
+
+        public T getValue() {
+            return value;
+        }
+
+        public boolean isUnavailable() {
+            return unavailable;
+        }
+    }
 
     private final ObjectProvider<StringRedisTemplate> redisProvider;
 
@@ -58,6 +96,23 @@ public class SafeRedisHelper {
         }
     }
 
+    /**
+     * 带失败状态的字符串读取；正常未命中返回 {@code ok(null)}，Redis 不可用返回
+     * {@code unavailable()}。任何异常都不会向调用方抛出。
+     */
+    public RedisRead<String> getWithStatus(String key) {
+        StringRedisTemplate redis = redis();
+        if (redis == null) {
+            return RedisRead.unavailable();
+        }
+        try {
+            return RedisRead.ok(redis.opsForValue().get(key));
+        } catch (Exception ex) {
+            log.warn("Redis get 失败已降级, key={}, err={}", key, ex.getMessage());
+            return RedisRead.unavailable();
+        }
+    }
+
     /** 写字符串缓存并强制设置 TTL（单位秒）。 */
     public void setEx(String key, String value, long seconds) {
         StringRedisTemplate redis = redis();
@@ -68,6 +123,24 @@ public class SafeRedisHelper {
             redis.opsForValue().set(key, value, Duration.ofSeconds(seconds));
         } catch (Exception ex) {
             log.warn("Redis setEx 失败已降级, key={}, err={}", key, ex.getMessage());
+        }
+    }
+
+    /**
+     * 写字符串缓存并设置 TTL；返回是否真正写入成功。
+     * 推荐缓存写失败时调用方据此进入 MySQL 兜底并置 degraded。
+     */
+    public boolean setExWithStatus(String key, String value, long seconds) {
+        StringRedisTemplate redis = redis();
+        if (redis == null) {
+            return false;
+        }
+        try {
+            redis.opsForValue().set(key, value, Duration.ofSeconds(seconds));
+            return true;
+        } catch (Exception ex) {
+            log.warn("Redis setEx 失败已降级, key={}, err={}", key, ex.getMessage());
+            return false;
         }
     }
 
@@ -138,6 +211,49 @@ public class SafeRedisHelper {
         } catch (Exception ex) {
             log.warn("Redis zRevRange 失败已降级, key={}, err={}", key, ex.getMessage());
             return Collections.emptySet();
+        }
+    }
+
+    /** 带失败状态的 ZSet 倒序读取；正常空范围返回空列表，Redis 不可用单独标记。 */
+    public RedisRead<List<String>> zRevRangeWithStatus(String key, long start, long end) {
+        StringRedisTemplate redis = redis();
+        if (redis == null) {
+            return RedisRead.unavailable();
+        }
+        try {
+            Set<String> res = redis.opsForZSet().reverseRange(key, start, end);
+            return RedisRead.ok(res == null ? Collections.emptyList() : new ArrayList<>(res));
+        } catch (Exception ex) {
+            log.warn("Redis zRevRange 失败已降级, key={}, err={}", key, ex.getMessage());
+            return RedisRead.unavailable();
+        }
+    }
+
+    /**
+     * 带失败状态的 ZSet 倒序读取成员及 score，保持 Redis 返回的倒序。
+     * 标签权重依赖 score，不能再用不带分数的 {@link #zRevRange} 近似。
+     */
+    public RedisRead<Map<String, Double>> zRevRangeWithScores(String key, long start, long end) {
+        StringRedisTemplate redis = redis();
+        if (redis == null) {
+            return RedisRead.unavailable();
+        }
+        try {
+            Set<ZSetOperations.TypedTuple<String>> tuples =
+                    redis.opsForZSet().reverseRangeWithScores(key, start, end);
+            Map<String, Double> result = new LinkedHashMap<>();
+            if (tuples != null) {
+                for (ZSetOperations.TypedTuple<String> tuple : tuples) {
+                    if (tuple == null || tuple.getValue() == null || tuple.getScore() == null) {
+                        continue;
+                    }
+                    result.put(tuple.getValue(), tuple.getScore());
+                }
+            }
+            return RedisRead.ok(result);
+        } catch (Exception ex) {
+            log.warn("Redis zRevRangeWithScores 失败已降级, key={}, err={}", key, ex.getMessage());
+            return RedisRead.unavailable();
         }
     }
 }

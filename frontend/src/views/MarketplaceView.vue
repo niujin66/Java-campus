@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowUpRight, ArrowLeftRight, BadgeCheck, ChevronRight, FilterX, SearchX, MapPin, MessageCircle, ShieldCheck, SlidersHorizontal, Grid2X2, ArrowDownUp } from 'lucide-vue-next'
+import { ArrowUpRight, BadgeCheck, ChevronRight, FilterX, SearchX, MessageCircle, ShieldCheck, SlidersHorizontal, Grid2X2, ArrowDownUp } from 'lucide-vue-next'
 import { categories, campuses, type Listing } from '../data/items'
 import { filterListings, getSubcategories } from '../lib/catalog'
 import ProductCard from '../components/ProductCard.vue'
+import HomeRecommend from '../components/HomeRecommend.vue'
 
 const props = defineProps<{ items: Listing[]; favorites: string[]; search: string }>()
 const emit = defineEmits<{
@@ -52,20 +53,7 @@ function clearFilters() {
   <div class="container-wide page-market">
     <div class="page-breadcrumb"><span>中南大学</span><ChevronRight :size="13" /><strong>闲置广场</strong><span class="breadcrumb-spacer" /><span class="breadcrumb-hint"><BadgeCheck :size="14" /> 仅面向校内同学的循环互助社区</span></div>
 
-    <section class="hero-market">
-      <div class="hero-copy">
-        <span class="hero-eyebrow"><span class="eyebrow-dot" /> 中南大学 · CAMPUS LOOP</span>
-        <h1>校园闲置与互助，<br /><span>从这里开始。</span></h1>
-        <p>面向中南大学同学的闲置交流平台。<br />支持二手转让、以物换物及技能互助。</p>
-        <div class="hero-actions"><button class="btn-blue" type="button" @click="emit('publish')">发布闲置 <ArrowUpRight :size="17" /></button><button class="btn-text-blue" type="button" @click="emit('switch', 'exchange')">查看流转流程 <ChevronRight :size="16" /></button></div>
-        <div class="hero-trust"><span><ShieldCheck :size="15" /> 校园身份核验</span><span><ArrowLeftRight :size="15" /> 以物易物优先</span><span><MapPin :size="15" /> 校内当面交接</span></div>
-      </div>
-      <div class="hero-art" aria-hidden="true">
-        <span class="hero-graphic-index">CSU / 2026</span>
-        <span class="hero-graphic-word">LOOP<span>.</span></span>
-        <div class="hero-graphic-foot"><span>SECONDHAND<br />& EXCHANGE</span><span>中南大学<br />校园闲置互助平台</span></div>
-      </div>
-    </section>
+    <HomeRecommend @open="emit('open', $event)" @publish="emit('publish')" />
 
     <section class="category-section" aria-label="商品品类">
       <div class="section-heading"><div><span class="section-eyebrow">CATEGORIES</span><h2>按物品类别查找</h2></div><span class="section-note">选择类别后可进一步筛选细分品类</span></div>

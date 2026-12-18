@@ -110,6 +110,7 @@ public class ItemService {
     private final ObjectMapper objectMapper;
     private final ItemStateMachine stateMachine;
     private final Executor asyncExecutor;
+    private final TagWeightService tagWeightService;
     /** @Lazy 自注入：让 doPublish 走事务代理，避免同类自调用使 @Transactional 失效。 */
     private final ItemService self;
 
@@ -122,6 +123,7 @@ public class ItemService {
                        ObjectMapper objectMapper,
                        ItemStateMachine stateMachine,
                        @Qualifier("asyncExecutor") Executor asyncExecutor,
+                       TagWeightService tagWeightService,
                        @Lazy ItemService self) {
         this.itemMapper = itemMapper;
         this.itemImageMapper = itemImageMapper;
@@ -132,6 +134,7 @@ public class ItemService {
         this.objectMapper = objectMapper;
         this.stateMachine = stateMachine;
         this.asyncExecutor = asyncExecutor;
+        this.tagWeightService = tagWeightService;
         this.self = self;
     }
 
@@ -459,11 +462,33 @@ public class ItemService {
         detail.setIsDeleted(null);
 
         touchViewCountAsync(itemId);
-        // TODO(模块九): TagWeightService.touch(ownerId, categoryId, listingKind) 异步加权，30 天 TTL
+        touchTagWeightAsync(me, detail);
         return detail;
     }
 
     /* ============================ 内部方法 ============================ */
+
+    /**
+     * B07 真实浏览成功后异步记录浏览者兴趣标签。
+     *
+     * <p>按模块（九）契约：userId 必须是当前浏览者，标签来源为物品分类名 + 标题命中
+     * 校内高频词。实际 Redis 写入在 {@link TagWeightService#touch} 的异步线程内完成；
+     * 这里只做线程池提交与异常兜底，绝不让标签失败影响详情主流程。
+     */
+    private void touchTagWeightAsync(SessionUser viewer, ItemDetailVO detail) {
+        if (viewer == null || viewer.getUserId() == null || detail == null) {
+            return;
+        }
+        try {
+            List<String> tags = tagWeightService.resolveTags(detail.getCategoryName(), detail.getTitle());
+            if (!tags.isEmpty()) {
+                tagWeightService.touch(viewer.getUserId(), tags, 1);
+            }
+        } catch (Exception ex) {
+            log.warn("标签权重 touch 提交失败已忽略, userId={}, itemId={}, err={}",
+                    viewer.getUserId(), detail.getId(), ex.getMessage());
+        }
+    }
 
     private ItemPublishRequest parseManifest(String manifestJson) {
         if (manifestJson == null || manifestJson.isBlank()) {
