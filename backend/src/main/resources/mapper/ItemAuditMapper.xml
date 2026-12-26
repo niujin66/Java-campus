@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.ItemAuditMapper">
+    <select id="listPending" resultType="com.csu.loop.entity.Item">
+        SELECT id, owner_id, title, category_id, condition_level, campus, trade_mode, listing_kind,
+            price, description, cover_url, status, urgent_until, batch_key, allow_skill, create_time
+        FROM item
+        WHERE status = 0 AND is_deleted = 0
+        <if test="campus != null and campus != ''">
+            AND campus = #{campus}
+        </if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <update id="decidePending">
+        UPDATE item SET status = #{status}
+        WHERE id = #{id} AND status = 0 AND is_deleted = 0
+    </update>
+
+    <select id="listDecided" resultType="com.csu.loop.entity.Item">
+        SELECT id, owner_id, title FROM item WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY owner_id, id
+    </select>
+</mapper>

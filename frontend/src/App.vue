@@ -21,7 +21,7 @@ import CommunityView from './views/CommunityView.vue'
 import ProfileView from './views/ProfileView.vue'
 import CreditArchiveView from './views/CreditArchiveView.vue'
 import LoginView from './views/LoginView.vue'
-import IdentityReviewView from './views/IdentityReviewView.vue'
+import AdminAuditView from './views/AdminAuditView.vue'
 import { listings, type Listing } from './data/items'
 import { fetchNotifies, fetchUnreadCount, markAllNotifiesRead, type NotifyItem } from './api/notify'
 import { formatMessageTime, notifyTypeLabel, previewText } from './lib/messages'
@@ -234,7 +234,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
     <ProfileView v-else-if="page === 'profile'" />
     <CreditArchiveView v-else-if="page === 'credit'" />
     <MessagesView v-else-if="page === 'messages'" :items="allItems" :initial-item-id="messageTargetId" @back="navigate('market')" @detail="openDetail" @toast="showToast" @unread="unreadCount = $event" @open-order="openOrder" />
-    <IdentityReviewView v-else-if="page === 'admin-audit' && auth.isAdmin" />
+    <AdminAuditView v-else-if="page === 'admin-audit' && auth.isAdmin" />
     <SkillHallView v-else-if="page === 'skill-hall'" @back="navigate('market')" @toast="showToast" />
     <SkillDetailView v-else-if="page === 'skill-detail'" :skill-id="String(route.params.id ?? '')" @back="navigate('skills')" @toast="showToast" />
     <DonationApplyView v-else-if="page === 'donation-apply'" :item-id="String(route.params.itemId ?? '')" @back="navigate('market')" @toast="showToast" />

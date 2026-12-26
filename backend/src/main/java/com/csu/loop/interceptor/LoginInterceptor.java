@@ -64,7 +64,8 @@ public class LoginInterceptor implements HandlerInterceptor {
     private static final String API_PREFIX = "/api";
 
     /** 未认证学生仍可访问的身份类只读接口。 */
-    private static final Set<String> UNVERIFIED_STUDENT_READS = Set.of("/api/auth/session", "/api/user/profile");
+    private static final Set<String> UNVERIFIED_STUDENT_READS = Set.of(
+            "/api/auth/session", "/api/user/profile", "/api/credit/log", "/api/credit/policy");
     /** 未认证学生仍可访问的身份类写接口（退出登录、发码、核验）。 */
     private static final Set<String> UNVERIFIED_STUDENT_WRITES = Set.of(
             "/api/logout", "/api/auth/code", "/api/auth/verify");

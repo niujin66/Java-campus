@@ -8,9 +8,12 @@ import com.csu.loop.mapper.ItemMapper;
 import com.csu.loop.mapper.NotifyMapper;
 import com.csu.loop.mapper.TradeThreadMapper;
 import com.csu.loop.mapper.UserMapper;
+import com.csu.loop.service.CreditService;
 import com.csu.loop.service.port.CreditEvent;
 import com.csu.loop.service.port.CreditPort;
 import com.csu.loop.service.port.CreditPortGateway;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.support.StaticApplicationContext;
 import com.csu.loop.util.AppointRule;
 import com.csu.loop.util.Const;
 import com.csu.loop.util.DateUtil;
@@ -84,6 +87,9 @@ class AppointCreditFallbackTest {
     private NotifyMapper notifications;
 
     @MockitoBean
+    private CreditService creditService;
+
+    @MockitoBean
     private StringRedisTemplate redis;
 
     @MockitoBean
@@ -93,17 +99,29 @@ class AppointCreditFallbackTest {
     private PlatformTransactionManager transactionManager;
 
     @Test
-    void creditPortIsAbsentAndEveryHookDegradesSilently() {
+    void creditPortIsWiredAndGatewayStillDegradesWhenAbsentOrThrowing() {
         assertThat(gateway.available())
-                .as("本测试上下文不得存在 CreditPort 实现（模拟信用模块未合并）")
-                .isFalse();
+                .as("合入 CreditService 与 CreditPortAdapter 后容器内应已装配 CreditPort")
+                .isTrue();
 
         LocalDateTime now = LocalDateTime.now(DateUtil.ZONE_SHANGHAI);
-        assertThatCode(() -> {
-            gateway.onOrderCompleted(CreditEvent.completed(ORDER_ID, FROM_ID, OWNER_ID, now));
-            gateway.onOrderBreached(CreditEvent.breachedByTimeout(
-                    ORDER_ID, FROM_ID, OWNER_ID, AppointRule.TIMEOUT_CLOSE_REASON, now));
-        }).doesNotThrowAnyException();
+        // 1) 缺省场景：空 ObjectProvider 静默降级
+        try (StaticApplicationContext empty = new StaticApplicationContext()) {
+            empty.refresh();
+            ObjectProvider<CreditPort> absent = empty.getBeanProvider(CreditPort.class);
+            CreditPortGateway fallbackGateway = new CreditPortGateway(absent);
+            assertThat(fallbackGateway.available()).isFalse();
+            assertThatCode(() -> {
+                fallbackGateway.onOrderCompleted(CreditEvent.completed(ORDER_ID, FROM_ID, OWNER_ID, now));
+                fallbackGateway.onOrderBreached(CreditEvent.breachedByTimeout(
+                        ORDER_ID, FROM_ID, OWNER_ID, AppointRule.TIMEOUT_CLOSE_REASON, now));
+            }).doesNotThrowAnyException();
+        }
+        // 2) 故障隔离场景：端口抛异常仍被网关吞并
+        org.mockito.Mockito.doThrow(new RuntimeException("credit db down"))
+                .when(creditService).change(anyLong(), anyString(), anyLong(), anyString());
+        assertThatCode(() -> gateway.onOrderCompleted(CreditEvent.completed(ORDER_ID, FROM_ID, OWNER_ID, now)))
+                .doesNotThrowAnyException();
     }
 
     @Test

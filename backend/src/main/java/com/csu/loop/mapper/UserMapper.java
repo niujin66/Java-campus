@@ -62,4 +62,7 @@ public interface UserMapper {
 
     /** X06：本人最近几笔信用流水，按时间倒序。 */
     List<com.csu.loop.entity.CreditLog> selectRecentCreditLogs(@Param("userId") Long userId, @Param("limit") int limit);
+
+    /** 信用模块：原子增减信用分（COALESCE 防历史空值）。 */
+    int addCreditScore(@Param("id") Long id, @Param("delta") int delta);
 }
