@@ -32,8 +32,13 @@
         WHERE id = #{id}
     </select>
 
+    <!-- 旧学生记录可能为空，和积分记账、发布预检使用同一个初始分。保留其他角色的空值。 -->
+    <sql id="EffectiveCreditScore">
+        CASE WHEN role = 'student' THEN COALESCE(credit_score, 100) ELSE credit_score END AS credit_score
+    </sql>
+
     <select id="selectByUsername" resultMap="BaseResultMap">
-        SELECT id, username, password, real_name, role, campus, credit_score, auth_status, status, auth_pending
+        SELECT id, username, password, real_name, role, campus, <include refid="EffectiveCreditScore"/>, auth_status, status, auth_pending
         FROM `user`
         WHERE username = #{username}
            OR (role = 'student' AND auth_status = 1 AND student_no = #{username})
@@ -41,8 +46,13 @@
         LIMIT 1
     </select>
 
+    <select id="hasPublishRestriction" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM report WHERE handle_status = 1 AND report_type &lt;&gt; 'APPEAL'
+            AND ref_id = #{userId} AND LOCATE('[restrict_publish] ', handle_remark) = 1)
+    </select>
+
     <select id="selectAuthStateById" resultMap="BaseResultMap">
-        SELECT id, username, real_name, role, campus, credit_score, auth_status, status, auth_pending
+        SELECT id, username, real_name, role, campus, <include refid="EffectiveCreditScore"/>, auth_status, status, auth_pending
         FROM `user`
         WHERE id = #{id}
     </select>
@@ -113,9 +123,10 @@
     <!-- ================= 模块（二）闲置物品发布与管理增量方法 ================= -->
 
     <select id="selectCreditScoreById" resultType="java.lang.Integer">
-        SELECT credit_score
+        SELECT COALESCE(credit_score, 100)
         FROM `user`
-        WHERE id = #{id}
+        WHERE id = #{id} AND role = 'student' AND status = 1 AND auth_status = 1
+        FOR UPDATE
     </select>
 
     <select id="selectActiveClubs" resultMap="BaseResultMap">
@@ -129,7 +140,7 @@
 
     <!-- B43/B45：只投影个人资料白名单列，不查 password / campus_email，避免敏感字段进内存。 -->
     <select id="selectProfileById" resultMap="BaseResultMap">
-        SELECT id, username, real_name, role, student_no, college, campus, contact, credit_score, auth_status
+        SELECT id, username, real_name, role, student_no, college, campus, contact, <include refid="EffectiveCreditScore"/>, auth_status
         FROM `user`
         WHERE id = #{id}
     </select>

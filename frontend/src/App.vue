@@ -11,6 +11,7 @@ import PublishView from './views/PublishView.vue'
 import MyItemsView from './views/MyItemsView.vue'
 import OrderCreateView from './views/OrderCreateView.vue'
 import OrderDetailView from './views/OrderDetailView.vue'
+import CompletedOrdersView from './views/CompletedOrdersView.vue'
 import OrderAppointView from './views/OrderAppointView.vue'
 import SkillHallView from './views/SkillHallView.vue'
 import SkillDetailView from './views/SkillDetailView.vue'
@@ -230,6 +231,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
     <MyItemsView v-else-if="page === 'my-items'" @back="navigate('market')" @detail="openMyItem" @order="openLockedOrder" @toast="showToast" />
     <OrderCreateView v-else-if="page === 'order-create-view'" :item-id="activeItemId || String(route.params.itemId ?? '')" :item-title="activeItem?.title" :item-price="activeItem?.price ?? null" :item-campus="activeItem?.campus" :item-seller="activeItem?.seller" @back="navigate('market')" @created="openOrder" @toast="showToast" />
     <OrderDetailView v-else-if="page === 'order-detail-view'" :order-id="String(route.params.id ?? '')" @back="navigate('profile')" @toast="showToast" />
+    <CompletedOrdersView v-else-if="route.name === 'orders'" />
     <OrderAppointView v-else-if="page === 'order-appoint-view'" :order-id="String(route.params.id ?? '')" @back="backFromAppoint" @toast="showToast" />
     <ProfileView v-else-if="page === 'profile'" />
     <CreditArchiveView v-else-if="page === 'credit'" />

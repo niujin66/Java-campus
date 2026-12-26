@@ -1,55 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { getReviewEligibility, submitReview, type ReviewEligibility } from '../api/creditModeration'
+import { useOrderReview } from '../lib/credit'
 
 const props = defineProps<{ orderId: number }>()
-const order = ref<ReviewEligibility>()
-const score = ref(5)
-const content = ref('')
-const tags = ref('')
-const error = ref('')
-const busy = ref(false)
-let revision = 0
-
-watch(() => props.orderId, async id => {
-  const current = ++revision
-  order.value = undefined
-  score.value = 5
-  content.value = ''
-  tags.value = ''
-  error.value = ''
-  busy.value = true
-  try {
-    const details = await getReviewEligibility(id)
-    if (current === revision) order.value = details
-  } catch (failure) {
-    if (current === revision) error.value = (failure as Error).message
-  } finally {
-    if (current === revision) busy.value = false
-  }
-}, { immediate: true })
-
-async function submit() {
-  if (busy.value || !order.value?.canReview) return
-  const current = revision
-  const labels = tags.value.split(/[,，、]/).map(tag => tag.trim()).filter(Boolean)
-  if (labels.length > 10 || labels.some(tag => tag.length > 24)) {
-    error.value = '最多填写 10 个标签，每个标签最多 24 个字符。'
-    return
-  }
-  busy.value = true
-  error.value = ''
-  try {
-    const saved = await submitReview(order.value.orderId, score.value, content.value, labels)
-    if (current === revision && order.value) {
-      order.value = { ...order.value, reviewId: saved.reviewId, canReview: false }
-    }
-  } catch (failure) {
-    if (current === revision) error.value = (failure as Error).message
-  } finally {
-    if (current === revision) busy.value = false
-  }
-}
+const { order, score, content, tags, error, busy, submit } = useOrderReview(() => props.orderId)
 </script>
 
 <template>

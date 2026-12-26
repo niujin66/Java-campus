@@ -21,10 +21,12 @@ import com.csu.loop.vo.CreditModerationViews.ReviewView;
 import com.csu.loop.vo.PageResult;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -39,14 +41,22 @@ public class CreditArchiveService {
     private final ExchangeOrderMapper orders;
     private final ReviewMapper reviews;
     private final CreditService credit;
+    private final Clock clock;
 
+    @Autowired
     public CreditArchiveService(CreditModerationMapper data, ReportMapper reports, ExchangeOrderMapper orders,
                                 ReviewMapper reviews, CreditService credit) {
+        this(data, reports, orders, reviews, credit, Clock.system(SHANGHAI));
+    }
+
+    CreditArchiveService(CreditModerationMapper data, ReportMapper reports, ExchangeOrderMapper orders,
+                         ReviewMapper reviews, CreditService credit, Clock clock) {
         this.data = data;
         this.reports = reports;
         this.orders = orders;
         this.reviews = reviews;
         this.credit = credit;
+        this.clock = clock;
     }
 
     public PageResult<CreditEntry> list(Long userId, PageQuery query, String reasonType) {
@@ -80,13 +90,13 @@ public class CreditArchiveService {
         LocalDateTime deadline = deadline(order);
         Long submitted = data.submittedReview(orderId, userId);
         boolean canReview = submitted == null && isComplete(order, deadline)
-                && !LocalDateTime.now(SHANGHAI).isAfter(deadline);
+                && !LocalDateTime.now(clock).isAfter(deadline);
         return new ReviewEligibility(orderId, order.getOrderNo(), order.getOrderStatus(),
                 otherParticipant(userId, order), deadline, submitted, canReview);
     }
 
     public PageResult<CompletedOrder> completedOrders(Long userId, PageQuery query) {
-        LocalDateTime cutoff = LocalDateTime.now(SHANGHAI).minusDays(7);
+        LocalDateTime cutoff = LocalDateTime.now(clock).minusDays(7);
         try (Page<CompletedOrder> page = PageHelper.startPage(query.getNormalizedPage(), query.getNormalizedPageSize())
                 .doSelectPage(() -> data.listCompletedOrders(userId, cutoff))) {
             return new PageResult<>(List.copyOf(page), page.getTotal(), page.getPages(), page.getPageNum(), page.getPageSize());
@@ -100,7 +110,7 @@ public class CreditArchiveService {
         if (!isComplete(order, deadline)) {
             throw new BizException(ErrorCode.STATUS_NOT_ALLOWED, "完成流转后才能评价");
         }
-        if (LocalDateTime.now(SHANGHAI).isAfter(deadline)) {
+        if (LocalDateTime.now(clock).isAfter(deadline)) {
             throw new BizException(ErrorCode.REVIEW_EXPIRED);
         }
         List<String> tags = input.tags() == null ? List.of() : input.tags().stream().map(String::strip).distinct().toList();

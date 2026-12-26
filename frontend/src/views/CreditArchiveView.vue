@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+import { ApiError } from '../api/http'
+import { appealAction } from '../lib/credit'
 import { ChevronRight, RefreshCw, ShieldCheck } from 'lucide-vue-next'
 import { formatDateTime } from '../api/item'
 import { fetchCreditSummary, type UserCreditVO } from '../api/user'
@@ -10,10 +13,10 @@ import { appealCredit, creditReasons, fetchCreditLedger, type CreditEntry, type 
  * 页面 14「诚信积分档案」。
  *
  * <p>信用总分与等级刻度来自 X06；完整流水与单笔申诉按概要设计对接 B22 / B25。
- * 当前 develop 尚未合入信用模块时，B22 不可用会降级为 X06 的近几笔摘要，并隐藏申诉入口，
- * 不伪造数据。
+ * B22 不可用时只展示 X06 的近期摘要，避免对未知申诉状态的流水重复提交。
  */
 const router = useRouter()
+const auth = useAuthStore()
 
 const summary = ref<UserCreditVO | null>(null)
 const ledger = ref<PageResult<CreditEntry> | null>(null)
@@ -22,14 +25,15 @@ const reasonType = ref('')
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
-const ledgerUnavailable = ref(false)
 const appealId = ref<number | null>(null)
 const appealReason = ref('')
 const appealBusy = ref(false)
 
-const entries = computed<CreditEntry[]>(() => {
-  if (ledger.value) return ledger.value.list
-  return summary.value?.recentEntries ?? []
+const entries = computed(() => {
+  const rows: CreditEntry[] = ledger.value?.list ?? summary.value?.recentEntries ?? []
+  return rows.map(entry => ({
+    ...entry, appeal: appealAction(entry, !!ledger.value && auth.isVerifiedStudent),
+  }))
 })
 
 async function load(nextPage = 1) {
@@ -45,20 +49,18 @@ async function load(nextPage = 1) {
     ])
     if (summaryResult.status === 'fulfilled') {
       summary.value = summaryResult.value
-    } else if (!summary.value) {
-      error.value = failureMessage(summaryResult.reason)
+    } else {
+      error.value = summary.value ? '积分刷新失败，当前分数为上次加载的结果。' : failureMessage(summaryResult.reason)
     }
     if (ledgerResult.status === 'fulfilled') {
       ledger.value = ledgerResult.value
-      ledgerUnavailable.value = false
       page.value = ledgerResult.value.page || nextPage
     } else {
       ledger.value = null
-      ledgerUnavailable.value = true
       page.value = 1
-      if (summaryResult.status === 'fulfilled') {
-        notice.value = '完整流水接口（B22）尚未合入，当前显示 X06 近几笔摘要。'
-      }
+      notice.value = summary.value
+        ? '完整流水加载失败，当前仅显示近期记录。请刷新后再试。'
+        : '信用流水加载失败，请刷新后再试。'
     }
   } finally {
     loading.value = false
@@ -78,9 +80,10 @@ async function submitAppeal() {
     const result = await appealCredit(appealId.value, appealReason.value.trim())
     appealId.value = null
     appealReason.value = ''
-    notice.value = `申诉 #${result.reportId} 已提交，等待管理员复核。`
     await load(page.value)
+    notice.value = `申诉 #${result.reportId} 已提交，等待管理员复核。` + notice.value
   } catch (failure) {
+    if (failure instanceof ApiError && failure.code === 2005) await load(page.value)
     error.value = failureMessage(failure)
   } finally {
     appealBusy.value = false
@@ -105,12 +108,14 @@ onMounted(() => {
 
     <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="auth-hint" role="status">{{ notice }}</p>
+    <button v-if="!summary && error" class="auth-secondary" type="button"
+            :disabled="loading || appealBusy" @click="load(page)">重新加载</button>
 
     <section v-if="summary" class="auth-panel">
       <div class="auth-panel-heading">
         <h1>诚信积分档案</h1>
         <div class="auth-inline">
-          <button class="auth-secondary" type="button" :disabled="loading" @click="load(page)">
+          <button class="auth-secondary" type="button" :disabled="loading || appealBusy" @click="load(page)">
             <RefreshCw :size="15" /> 刷新
           </button>
           <button class="auth-secondary" type="button" @click="router.push('/profile')">返回个人中心</button>
@@ -119,7 +124,7 @@ onMounted(() => {
       <div class="credit-panel">
         <div class="credit-score">
           <small>当前诚信积分</small>
-          <strong>{{ summary.creditScore ?? '—' }} <span>/ 100</span></strong>
+          <strong>{{ summary.creditScore ?? '—' }} <span>分</span></strong>
           <div class="credit-bar">
             <span :style="{ width: `${Math.max(0, Math.min(100, summary.creditScore ?? 0))}%` }" />
           </div>
@@ -139,7 +144,7 @@ onMounted(() => {
       <div class="auth-panel-heading">
         <h2>信用流水</h2>
         <label class="credit-filter">变动原因
-          <select v-model="reasonType" :disabled="loading" @change="load(1)">
+          <select v-model="reasonType" :disabled="loading || appealBusy" @change="load(1)">
             <option value="">全部原因</option>
             <option v-for="(label, type) in creditReasons" :key="type" :value="type">{{ label }}</option>
           </select>
@@ -147,8 +152,11 @@ onMounted(() => {
       </div>
 
       <p v-if="loading" role="status">正在加载…</p>
-      <p v-else-if="!entries.length" class="auth-hint">暂无信用流水。</p>
-      <ul v-else class="credit-ledger">
+      <p v-else-if="!entries.length && ledger" class="auth-hint">
+
+        {{ reasonType && ledger ? '该类型暂无流水，可切换到全部原因查看。' : '暂无信用流水。' }}
+      </p>
+      <ul v-else-if="entries.length" class="credit-ledger">
         <li v-for="entry in entries" :key="entry.creditLogId">
           <div>
             <strong>{{ creditReasons[entry.reasonType ?? ''] ?? entry.reasonType ?? '积分变动' }}</strong>
@@ -157,11 +165,13 @@ onMounted(() => {
               <template v-if="entry.refId"> · 关联 #{{ entry.refId }}</template>
             </small>
             <p v-if="entry.remark">{{ entry.remark }}</p>
+            <p v-if="entry.appeal.label">申诉状态：{{ entry.appeal.label }}</p>
           </div>
           <strong :class="entry.changeValue > 0 ? 'plus' : 'minus'">
             {{ entry.changeValue > 0 ? '+' : '' }}{{ entry.changeValue }} 分
           </strong>
-          <button v-if="entry.changeValue < 0 && !ledgerUnavailable" type="button" class="auth-secondary"
+          <button v-if="entry.appeal.canAppeal"
+                  type="button" class="auth-secondary" :disabled="appealBusy"
                   @click="appealId = entry.creditLogId; appealReason = ''">申诉</button>
         </li>
       </ul>
@@ -179,9 +189,9 @@ onMounted(() => {
       </form>
 
       <div v-if="ledger && ledger.pages > 1" class="record-pagination">
-        <button type="button" :disabled="loading || ledger.page <= 1" @click="changePage(ledger.page - 1)">上一页</button>
+        <button type="button" :disabled="loading || appealBusy || ledger.page <= 1" @click="changePage(ledger.page - 1)">上一页</button>
         <span>{{ ledger.page }} / {{ ledger.pages }}</span>
-        <button type="button" :disabled="loading || ledger.page >= ledger.pages" @click="changePage(ledger.page + 1)">下一页</button>
+        <button type="button" :disabled="loading || appealBusy || ledger.page >= ledger.pages" @click="changePage(ledger.page + 1)">下一页</button>
       </div>
     </section>
   </div>
