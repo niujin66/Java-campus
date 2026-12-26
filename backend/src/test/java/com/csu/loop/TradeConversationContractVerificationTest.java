@@ -57,7 +57,7 @@ class TradeConversationContractVerificationTest {
     @Test
     void noNewMapperXmlFileWasIntroducedAndTouchedFilesStayPrecompiledOnly() throws Exception {
         List<Path> xmls = mapperXmlFiles();
-        assertEquals(18, xmls.size(), "合并 develop(含 RecommendMapper.xml)后应为 18 份 mapper XML，实际: " + xmls);
+        assertEquals(20, xmls.size(), "合并 develop(含 Recommend/CreditModeration/ItemAudit)后应为 20 份 mapper XML，实际: " + xmls);
 
         for (String name : TOUCHED_XML) {
             Path xml = MAPPER_DIR.resolve(name);

@@ -11,6 +11,8 @@ import {
   fetchItemDetail, firstImage, formatDateTime, isUrgentActive, itemStatusLabel, ITEM_STATUS,
   type ItemDetailVO,
 } from '../api/item'
+import ItemReportForm from '../components/ItemReportForm.vue'
+import { useAuthStore } from '../stores/auth'
 
 /**
  * 页面 04「物品详情」：数据源为 B07 {@code GET /api/item/detail}（{@code ItemDetailVO}）。
@@ -29,8 +31,10 @@ const loadError = ref('')
 const imageFailed = ref(false)
 const photoIndex = ref(0)
 
+const auth = useAuthStore()
 /** 只有纯数字 id 才是后端主键；mock 的字符串 id 直接走 fallback。 */
 const numericId = computed(() => (/^\d+$/.test(props.itemId) ? Number(props.itemId) : null))
+const reportItemId = computed(() => auth.isVerifiedStudent && numericId.value && numericId.value > 0 && numericId.value <= 2147483647 ? numericId.value : null)
 
 async function load() {
   loadError.value = ''
@@ -200,6 +204,7 @@ const notFound = computed(() => !loading.value && !view.value)
 
       <div class="detail-below"><div class="detail-description"><h2>物品详情</h2><div class="detail-desc-chips"><span><Tags :size="16" /> {{ view.category }} · {{ view.subcategory }}</span><span><MapPin :size="16" /> {{ view.campus }}</span><span><CheckCircle2 :size="16" /> {{ view.condition }}</span></div><p>{{ view.description }}</p><h3>交换偏好</h3><div class="wish-box"><ArrowLeftRight :size="19" /><span>{{ view.wish || '支持私信议价，具体交换方式与卖家商议。' }}</span></div><h3>面交建议</h3><p>建议在图书馆、教学楼入口等校内公共区域预约面交，确认外观、配件和功能后再完成核销。</p></div><aside class="flow-explain"><h2>Campus Loop 安心流转</h2><div class="flow-step"><span><MessageCircle :size="18" /></span><div><strong>聊聊与报价</strong><p>发私信，提出价格或换物意向</p></div></div><div class="flow-step"><span><CalendarDays :size="18" /></span><div><strong>确认后预约面交</strong><p>达成一致，约定校园交接地点</p></div></div><div class="flow-step"><span><BadgeCheck :size="18" /></span><div><strong>现场核验并完成</strong><p>扫码核销后，双方可进行评价</p></div></div><div class="flow-rule"><BookOpen :size="16" /> 正式流转单以双方确认的条件为准</div></aside></div>
     </template>
+    <ItemReportForm v-if="reportItemId" :key="reportItemId" :item-id="reportItemId" />
   </div>
 </template>
 

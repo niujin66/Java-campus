@@ -21,6 +21,7 @@ import {
   type SkillCompleteAction,
 } from '../api/order'
 import { APPOINT_VERSION_INVALID_HINT, SKILL_NOT_READY_HINT } from '../lib/appoint'
+import OrderReviewView from './OrderReviewView.vue'
 
 const props = defineProps<{ orderId?: string | number }>()
 
@@ -370,6 +371,8 @@ watch(activeOrderId, () => { void load() })
       </div>
 
       <div class="order-safety"><ShieldCheck :size="16" /> 请勿提前转账；线下交接时请核对物品成色与配件，确认无误后再完成流转。</div>
+
+      <OrderReviewView v-if="orderView.orderStatus === 3" :order-id="orderView.orderId" />
 
       <div v-if="cancelOpen" class="order-cancel-mask" role="dialog" aria-modal="true" aria-label="取消流转单">
         <div class="order-cancel-dialog">
