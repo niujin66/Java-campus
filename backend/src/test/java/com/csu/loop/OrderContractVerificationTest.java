@@ -88,7 +88,7 @@ class OrderContractVerificationTest {
         Configuration configuration = parseAllMappers();
 
         List<Path> xmls = mapperXmlFiles();
-        assertEquals(20, xmls.size(), "合并 develop(含 Recommend/CreditModeration/ItemAudit)后预期 20 份 mapper XML，实际: " + xmls);
+        assertEquals(21, xmls.size(), "统计看板新增 StatsMapper 后预期 21 份 mapper XML，实际: " + xmls);
 
         List<String> problems = new ArrayList<>();
         for (Path xml : xmls) {

@@ -5,7 +5,7 @@
 ## 1. 仓库标准化目录结构
 
 - `AGENTS.md`：DeepSeek Harness 自动读取的编码与契约红线（≤60 行）
-- `sql/`：数据库建表脚本 `schema.sql`（17 张表）与可重入初始化数据 `data.sql`（同步于 `backend/src/main/resources/sql/`）
+- `sql/`：数据库建表脚本 `schema.sql`（17 张表）、可重入初始化数据 `data.sql` 与演示数据增强脚本 `demo-data.sql`（均同步于 `backend/src/main/resources/sql/`）
 - `backend/`：Spring Boot 3.5 + MyBatis 3.5 后端工程（内置 `mvnw.cmd` / `mvnw` 与阿里云镜像配置，Maven 可执行 JAR 交付）
 - `frontend/`：Vue 3 + TypeScript + Vite 前端工程（含 V3.0 暖调 `tokens.css`、Axios/Pinia/20 路由契约与 Vitest 测试）
 - `docs/`：严格遵循《08 校园闲置互助流转平台_产出物清单》编号与归档目录规范：
@@ -21,22 +21,28 @@
 ## 2. 数据库初始化
 
 目标库：`campus_loop`，字符集 `utf8mb4`、排序规则 `utf8mb4_0900_ai_ci`，事务隔离级别 `READ COMMITTED`。
-`sql/schema.sql` 与 `sql/data.sql` 均为**可重入**脚本（文件头自带 `CREATE DATABASE IF NOT EXISTS`、`SET NAMES utf8mb4`、`USE campus_loop` 与 `DROP TABLE IF EXISTS`），重复执行不报错：
+`sql/schema.sql`、`sql/data.sql` 与本模块新增的 `sql/demo-data.sql` 均可重复执行：schema 会先重建 17 张表；data 与 demo-data 全部使用 `INSERT ... ON DUPLICATE KEY UPDATE` / `INSERT IGNORE`（demo-data 末尾的 `stat_daily` 回填也是覆盖写），重复执行不报错：
 
 ```powershell
 # 1）建库 + 17 张表（可重入：会先删除这 17 张表再按 DDD V1.5 第五章重建）
 cmd /c "mysql -uroot -p < sql\schema.sql"
 # 2）初始化演示数据（6 个演示账号、8 大一级分类 + 8 个二级分类、2 条演示集市活动）
 cmd /c "mysql -uroot -p < sql\data.sql"
-# 3）事务隔离级别持久化为 READ COMMITTED（执行一次即可，需 SYSTEM_VARIABLES_ADMIN 权限）
+# 3）可选：导入答辩演示增强数据（在售物品、已完成订单、信用流水、待审申请、活动与 stat_daily 回填）
+cmd /c "mysql -uroot -p < sql\demo-data.sql"
+# 4）事务隔离级别持久化为 READ COMMITTED（执行一次即可，需 SYSTEM_VARIABLES_ADMIN 权限）
 mysql -uroot -p -e "SET PERSIST transaction_isolation = 'READ-COMMITTED';"
 ```
 
-> Windows 下 mysql 客户端默认字符集为 `gbk`，两份脚本已在文件头声明 `SET NAMES utf8mb4`；
+> `demo-data.sql` 全部日期相对执行当天生成，反复执行不报错；统计看板依赖的 `stat_daily` 会按
+> 与定时任务相同的口径回填最近 31 天，导入后即可在 `/admin/stats` 看到近 7 天 / 近 30 天数据。
+
+> Windows 下 mysql 客户端默认字符集为 `gbk`，三份脚本已在文件头声明 `SET NAMES utf8mb4`；
 > 若自行拼装导入命令，请勿省略该语句，否则中文会报 `ERROR 1406 Data too long for column 'real_name'`。
 > Linux/macOS 可直接使用 `mysql -uroot -p < sql/schema.sql`；表结构真源为 `sql/schema.sql`（17 张表）。
 
-初始演示账号（密码统一为 `123456`）：`admin`、`club01`～`club03`、`student01`～`student02`。
+初始演示账号（密码统一为 `123456`）：`admin`、`club01`～`club03`、`student01`～`student02`；
+执行 `demo-data.sql` 后还会增加 `demo_student03`～`demo_student06`（已认证）与 `demo_verify01`、`demo_verify02`（待人工核对）。
 验收口径：`SHOW TABLES` 返回 17 张表；`SELECT COUNT(*) FROM category WHERE parent_id = 0` 为 8。
 
 ## 3. 本地开发启动（前后端分离联调）

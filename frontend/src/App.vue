@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { CheckCircle2, X, Bell, ArrowUpRight, HeartHandshake, ShieldCheck, BadgeCheck } from 'lucide-vue-next'
 import SiteHeader from './components/SiteHeader.vue'
@@ -30,6 +30,8 @@ import { useAuthStore } from './stores/auth'
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+/** 看板依赖 ECharts，按需加载，避免非管理端页面为图表库付出首屏体积。 */
+const AdminStatsView = defineAsyncComponent(() => import('./views/AdminStatsView.vue'))
 const pages: Record<string, string> = {
   search: 'search',
   'item-detail': 'detail', 'my-items': 'my-items', 'order-create': 'order-create-view',
@@ -234,6 +236,10 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
     <ProfileView v-else-if="page === 'profile'" />
     <CreditArchiveView v-else-if="page === 'credit'" />
     <MessagesView v-else-if="page === 'messages'" :items="allItems" :initial-item-id="messageTargetId" @back="navigate('market')" @detail="openDetail" @toast="showToast" @unread="unreadCount = $event" @open-order="openOrder" />
+    <Suspense v-else-if="page === 'admin' && auth.isAdmin">
+      <AdminStatsView @toast="showToast" />
+      <template #fallback><div class="stats-view-loading">正在加载统计看板…</div></template>
+    </Suspense>
     <AdminAuditView v-else-if="page === 'admin-audit' && auth.isAdmin" />
     <SkillHallView v-else-if="page === 'skill-hall'" @back="navigate('market')" @toast="showToast" />
     <SkillDetailView v-else-if="page === 'skill-detail'" :skill-id="String(route.params.id ?? '')" @back="navigate('skills')" @toast="showToast" />
@@ -261,3 +267,7 @@ onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
   </div>
   <Transition name="toast"><div v-if="toast" class="toast-message" role="status"><CheckCircle2 :size="19" /> {{ toast }} <button aria-label="关闭提示" @click="toast = ''"><X :size="15" /></button></div></Transition>
 </template>
+
+<style scoped>
+.stats-view-loading { padding: 64px 0; text-align: center; color: var(--ink-muted); font-size: 13px; }
+</style>

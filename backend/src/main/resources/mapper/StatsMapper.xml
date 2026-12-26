@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.csu.loop.mapper.StatsMapper">
+
+    <!-- 总览 / 趋势 / 校区：只读按日预聚合表，绝不回查明细表做无边界实时 count。 -->
+    <select id="selectDaily" resultType="com.csu.loop.entity.StatDaily">
+        SELECT id, stat_date, campus, item_count, completed_order_count, donation_count,
+               breach_count, create_time, update_time
+        FROM `stat_daily`
+        WHERE stat_date &gt;= #{startDate} AND stat_date &lt;= #{endDate}
+        <if test="campus != null">
+            AND campus = #{campus}
+        </if>
+        ORDER BY stat_date ASC, id ASC
+    </select>
+
+    <!-- 幂等覆写：uk_date_campus(stat_date, campus) 冲突时用本次汇总覆盖，重跑不翻倍。 -->
+    <insert id="upsertDaily" parameterType="com.csu.loop.entity.StatDaily">
+        INSERT INTO `stat_daily`
+            (stat_date, campus, item_count, completed_order_count, donation_count, breach_count)
+        VALUES
+            (#{statDate}, #{campus}, #{itemCount}, #{completedOrderCount}, #{donationCount}, #{breachCount})
+        ON DUPLICATE KEY UPDATE
+            item_count = #{itemCount},
+            completed_order_count = #{completedOrderCount},
+            donation_count = #{donationCount},
+            breach_count = #{breachCount},
+            update_time = CURRENT_TIMESTAMP
+    </insert>
+
+    <select id="countItemsByCampus" resultType="com.csu.loop.vo.StatsViews$CampusCount">
+        SELECT COALESCE(i.campus, '其他') AS campus, COUNT(*) AS total
+        FROM `item` i
+        WHERE i.create_time &gt;= #{start} AND i.create_time &lt; #{end}
+        GROUP BY COALESCE(i.campus, '其他')
+        ORDER BY campus ASC
+    </select>
+
+    <select id="countCompletedOrdersByCampus" resultType="com.csu.loop.vo.StatsViews$CampusCount">
+        SELECT COALESCE(i.campus, '其他') AS campus, COUNT(*) AS total
+        FROM `exchange_order` o
+        INNER JOIN `item` i ON i.id = o.item_id
+        WHERE o.order_status = 3
+          AND o.finish_time &gt;= #{start} AND o.finish_time &lt; #{end}
+        GROUP BY COALESCE(i.campus, '其他')
+        ORDER BY campus ASC
+    </select>
+
+    <select id="countApprovedDonationsByCampus" resultType="com.csu.loop.vo.StatsViews$CampusCount">
+        SELECT COALESCE(i.campus, '其他') AS campus, COUNT(*) AS total
+        FROM `donation` d
+        INNER JOIN `item` i ON i.id = d.item_id
+        WHERE d.audit_status = 1
+          AND d.audit_time &gt;= #{start} AND d.audit_time &lt; #{end}
+        GROUP BY COALESCE(i.campus, '其他')
+        ORDER BY campus ASC
+    </select>
+
+    <!-- 违约业务时间 = appoint_time + 24h（与 CloseOrderTask 的 24h 关单规则同源）。 -->
+    <select id="countBreachesByCampus" resultType="com.csu.loop.vo.StatsViews$CampusCount">
+        SELECT COALESCE(i.campus, '其他') AS campus, COUNT(*) AS total
+        FROM `exchange_order` o
+        INNER JOIN `item` i ON i.id = o.item_id
+        WHERE o.order_status = 5
+          AND o.appoint_time IS NOT NULL
+          AND o.appoint_time &gt;= DATE_SUB(#{start}, INTERVAL 24 HOUR)
+          AND o.appoint_time &lt; DATE_SUB(#{end}, INTERVAL 24 HOUR)
+        GROUP BY COALESCE(i.campus, '其他')
+        ORDER BY campus ASC
+    </select>
+
+    <!--
+      漏斗固定追踪「区间内创建且审核通过」的同一批物品：审核通过事实取 credit_log.publish。
+      四阶用嵌套条件做去重物品计数，保证 count(审核上架) >= count(收到意向/下单) >= count(预约面交) >= count(核销完成)。
+    -->
+    <select id="funnelCounts" resultType="com.csu.loop.vo.StatsViews$FunnelCounts">
+        SELECT
+            COUNT(DISTINCT i.id) AS listed_count,
+            COUNT(DISTINCT CASE WHEN o.id IS NOT NULL THEN i.id END) AS ordered_count,
+            COUNT(DISTINCT CASE WHEN o.id IS NOT NULL
+                AND (o.appoint_time IS NOT NULL OR o.order_status = 3) THEN i.id END) AS appointed_count,
+            COUNT(DISTINCT CASE WHEN o.id IS NOT NULL AND o.order_status = 3 THEN i.id END) AS completed_count
+        FROM `item` i
+        INNER JOIN `credit_log` c ON c.ref_id = i.id AND c.reason_type = 'publish'
+        LEFT JOIN `exchange_order` o ON o.item_id = i.id
+        WHERE i.create_time &gt;= #{start} AND i.create_time &lt; #{end}
+        <if test="campus != null">
+            AND i.campus = #{campus}
+        </if>
+    </select>
+
+    <!-- 8 大一级分类：先把每个物品的子类向上归并到一级分类，再与全部一级分类左连接补 0。 -->
+    <select id="categoryDistribution" resultType="com.csu.loop.vo.StatsViews$CategoryStat">
+        SELECT root.id AS category_id, root.category_name AS category_name, COUNT(x.item_id) AS item_count
+        FROM `category` root
+        LEFT JOIN (
+            SELECT COALESCE(parent.id, child.id) AS root_id, i.id AS item_id
+            FROM `item` i
+            INNER JOIN `category` child ON child.id = i.category_id
+            LEFT JOIN `category` parent ON parent.id = child.parent_id AND parent.parent_id = 0
+            WHERE i.create_time &gt;= #{start} AND i.create_time &lt; #{end}
+            <if test="campus != null">
+                AND i.campus = #{campus}
+            </if>
+        ) x ON x.root_id = root.id
+        WHERE root.parent_id = 0
+        GROUP BY root.id, root.category_name, root.sort_no
+        ORDER BY root.sort_no ASC, root.id ASC
+    </select>
+
+    <select id="approvedDonationTotals" resultType="com.csu.loop.vo.StatsViews$DonationTotals">
+        SELECT COUNT(*) AS approved_count,
+               COALESCE(SUM(d.received_qty), 0) AS received_qty,
+               COALESCE(SUM(d.distributed_qty), 0) AS distributed_qty
+        FROM `donation` d
+        INNER JOIN `item` i ON i.id = d.item_id
+        WHERE d.audit_status = 1
+          AND d.audit_time &gt;= #{start} AND d.audit_time &lt; #{end}
+        <if test="campus != null">
+            AND i.campus = #{campus}
+        </if>
+    </select>
+
+    <select id="countPendingDonations" resultType="long">
+        SELECT COUNT(*)
+        FROM `donation` d
+        INNER JOIN `item` i ON i.id = d.item_id
+        WHERE d.audit_status = 0
+          AND d.create_time &gt;= #{start} AND d.create_time &lt; #{end}
+        <if test="campus != null">
+            AND i.campus = #{campus}
+        </if>
+    </select>
+
+    <select id="countRejectedDonations" resultType="long">
+        SELECT COUNT(*)
+        FROM `donation` d
+        INNER JOIN `item` i ON i.id = d.item_id
+        WHERE d.audit_status = 2
+          AND d.audit_time &gt;= #{start} AND d.audit_time &lt; #{end}
+        <if test="campus != null">
+            AND i.campus = #{campus}
+        </if>
+    </select>
+
+    <select id="donationByClub" resultType="com.csu.loop.vo.StatsViews$ClubDonationStat">
+        SELECT d.club_id AS club_id, u.real_name AS club_name,
+               COUNT(*) AS approved_count,
+               COALESCE(SUM(d.received_qty), 0) AS received_qty,
+               COALESCE(SUM(d.distributed_qty), 0) AS distributed_qty
+        FROM `donation` d
+        INNER JOIN `item` i ON i.id = d.item_id
+        INNER JOIN `user` u ON u.id = d.club_id
+        WHERE d.audit_status = 1
+          AND d.audit_time &gt;= #{start} AND d.audit_time &lt; #{end}
+        <if test="campus != null">
+            AND i.campus = #{campus}
+        </if>
+        GROUP BY d.club_id, u.real_name
+        ORDER BY approved_count DESC, d.club_id ASC
+    </select>
+
+    <select id="tradeModeDistribution" resultType="com.csu.loop.vo.StatsViews$TradeModeStat">
+        SELECT o.settlement AS settlement, COUNT(*) AS order_count
+        FROM `exchange_order` o
+        INNER JOIN `item` i ON i.id = o.item_id
+        WHERE o.order_status = 3
+          AND o.finish_time &gt;= #{start} AND o.finish_time &lt; #{end}
+        <if test="campus != null">
+            AND i.campus = #{campus}
+        </if>
+        GROUP BY o.settlement
+        ORDER BY o.settlement ASC
+    </select>
+
+</mapper>
