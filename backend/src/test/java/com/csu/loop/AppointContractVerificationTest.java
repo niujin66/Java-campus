@@ -47,7 +47,7 @@ class AppointContractVerificationTest {
                     .filter(path -> path.getFileName().toString().endsWith(".xml"))
                     .sorted()
                     .collect(Collectors.toList());
-            assertEquals(20, files.size(), "合并 develop(含 Recommend/CreditModeration/ItemAudit)后应为 20 份 mapper XML: " + files);
+            assertEquals(21, files.size(), "统计看板新增 StatsMapper 后应为 21 份 mapper XML: " + files);
             for (Path xml : files) {
                 try (InputStream in = Files.newInputStream(xml)) {
                     new XMLMapperBuilder(in, configuration, xml.toString(), configuration.getSqlFragments()).parse();
