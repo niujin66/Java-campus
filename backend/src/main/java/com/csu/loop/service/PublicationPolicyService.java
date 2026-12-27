@@ -7,6 +7,7 @@ import com.csu.loop.exception.BizException;
 import com.csu.loop.exception.ErrorCode;
 import com.csu.loop.mapper.CategoryMapper;
 import com.csu.loop.mapper.CreditModerationMapper;
+import com.csu.loop.mapper.UserMapper;
 import com.csu.loop.util.Const;
 import com.csu.loop.util.PermissionUtil;
 import com.csu.loop.vo.CreditModerationViews.CategoryList;
@@ -27,15 +28,36 @@ import java.util.stream.Collectors;
 public class PublicationPolicyService {
     private final CreditModerationMapper data;
     private final CategoryMapper categories;
+    private final UserMapper users;
 
-    public PublicationPolicyService(CreditModerationMapper data, CategoryMapper categories) {
+    public PublicationPolicyService(CreditModerationMapper data, CategoryMapper categories, UserMapper users) {
         this.data = data;
         this.categories = categories;
+        this.users = users;
+    }
+
+    /** B03 上传前快速检查，写入时在物品事务内重新锁定账号后再读取管理员处置。 */
+    public void requireItemPublisher(Long userId) {
+        Integer score = users.selectCreditScoreById(userId);
+        if (score == null) {
+            throw new BizException(ErrorCode.FORBIDDEN, "当前账号没有发布权限");
+        }
+        requireNoPublishRestriction(userId);
+        if (score < CreditRuleConfig.PUBLISH_LIMIT_THRESHOLD) {
+            throw new BizException(ErrorCode.STATUS_NOT_ALLOWED,
+                    "诚信分低于 " + CreditRuleConfig.PUBLISH_LIMIT_THRESHOLD + " 分，暂不能发布闲置");
+        }
+    }
+
+    private void requireNoPublishRestriction(Long userId) {
+        if (users.hasPublishRestriction(userId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "管理员已限制该账号发布物品");
+        }
     }
 
     public PublicationPolicy policy(SessionUser actor, Integer score) {
         int balance = score == null ? 100 : score;
-        boolean restricted = data.hasPublishRestriction(actor.getUserId());
+        boolean restricted = users.hasPublishRestriction(actor.getUserId());
         boolean canPublish = Const.ROLE_STUDENT.equals(actor.getRole()) && Integer.valueOf(1).equals(actor.getAuthStatus())
                 && balance >= CreditRuleConfig.PUBLISH_LIMIT_THRESHOLD && !restricted;
         List<Category> all = data.listCategories();
@@ -51,10 +73,10 @@ public class PublicationPolicyService {
     public void requirePublishable(SessionUser student, List<Long> categoryIds) {
         Integer score = data.lockCreditAccount(student.getUserId());
         if (!Const.ROLE_STUDENT.equals(student.getRole()) || !Integer.valueOf(1).equals(student.getAuthStatus())
-                || score == null || score < CreditRuleConfig.PUBLISH_LIMIT_THRESHOLD
-                || data.hasPublishRestriction(student.getUserId())) {
+                || score == null || score < CreditRuleConfig.PUBLISH_LIMIT_THRESHOLD) {
             throw new BizException(ErrorCode.FORBIDDEN, "当前账号没有发布权限");
         }
+        requireNoPublishRestriction(student.getUserId());
         Map<Long, Category> index = index(data.lockCategories());
         if (categoryIds.stream().anyMatch(id -> !visible(id, index))) {
             throw new BizException(ErrorCode.STATUS_NOT_ALLOWED, "发布分类已隐藏或不存在");

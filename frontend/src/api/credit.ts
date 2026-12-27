@@ -3,8 +3,7 @@ import { apiGet, apiPost } from './http'
 /**
  * 14 信用档案（B22 / B25）前端接口层。
  *
- * <p>当前 develop 上信用模块（B22/B25）尚未合入，接口按概要设计契约预先对接：
- * 不可用时页面会降级为 X06 的近几笔摘要，并隐藏完整流水的申诉入口。
+ * B22 提供申诉状态，X06 降级摘要省略该字段。
  */
 export interface PageResult<T> {
   list: T[]
@@ -16,6 +15,7 @@ export interface PageResult<T> {
 
 export interface CreditEntry {
   creditLogId: number
+  appealStatus?: number | null
   changeValue: number
   reasonType: string | null
   refId: number | null

@@ -103,9 +103,14 @@ onMounted(() => load())
           <p v-if="row.handleRemark">{{ row.handleRemark }}</p>
           <form v-if="openId === row.reportId" class="governance-form" @submit.prevent="decide(row)">
             <label :for="'decision-' + row.reportId">选择处置</label>
-            <select :id="'decision-' + row.reportId" v-model="decision" required><option value="">请选择</option><option v-for="action in decisions(row)" :key="action" :value="action">{{ decisionLabels[action] }}</option></select>
+            <select :id="'decision-' + row.reportId" v-model="decision" :disabled="busy" required><option value="">请选择</option><option v-for="action in decisions(row)" :key="action" :value="action">{{ decisionLabels[action] }}</option></select>
+            <p v-if="decision === 'deduct'" role="status">确认后将扣除物主 #{{ row.itemOwnerId }} 的 15 分。请核对物品和举报内容。</p>
+            <p v-else-if="decision === 'refund' && row.originalDelta != null" role="status">确认后将向申诉人 #{{ row.reporterId }} 退回 {{ -row.originalDelta }} 分。</p>
+            <p v-else-if="decision === 'ban' || decision === 'restrict_publish'" role="status">
+              处置对象为物主 #{{ row.itemOwnerId }}。{{ decision === 'ban' ? '封禁后该账号将无法登录。' : '限制后该账号将无法发布新物品。' }}
+            </p>
             <label :for="'remark-' + row.reportId">处理说明</label>
-            <textarea :id="'remark-' + row.reportId" v-model="remark" rows="3" maxlength="230" />
+            <textarea :id="'remark-' + row.reportId" v-model="remark" :disabled="busy" rows="3" maxlength="230" />
             <div class="auth-inline"><button class="auth-primary" :disabled="busy || !decision">确认处置</button><button type="button" class="auth-secondary" :disabled="busy" @click="openId = undefined">取消</button></div>
           </form>
         </li>

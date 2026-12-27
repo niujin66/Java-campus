@@ -32,7 +32,6 @@ public interface CreditModerationMapper {
                      @Param("at") LocalDateTime at, @Param("remark") String remark, @Param("target") Long target);
     int takeDown(@Param("itemId") Long itemId);
     int disableStudent(@Param("userId") Long userId);
-    boolean hasPublishRestriction(@Param("userId") Long userId);
     List<Category> listCategories();
     List<Category> lockCategories();
     int saveCategory(@Param("category") Category category);

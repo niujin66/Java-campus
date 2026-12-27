@@ -12,7 +12,6 @@ import com.csu.loop.exception.ErrorCode;
 import com.csu.loop.mapper.CategoryMapper;
 import com.csu.loop.mapper.ItemImageMapper;
 import com.csu.loop.mapper.ItemMapper;
-import com.csu.loop.mapper.UserMapper;
 import com.csu.loop.util.Const;
 import com.csu.loop.util.DateUtil;
 import com.csu.loop.util.RedisKey;
@@ -84,7 +83,6 @@ public class ItemService {
     private static final int TITLE_MAX_LEN = 40;
     private static final int MIN_ROW_IMAGES = 1;
     private static final int MAX_ROW_IMAGES = 5;
-    private static final int MIN_CREDIT_SCORE = 60;
     private static final int PRICE_AVG_MULTIPLE = 3;
     private static final int PRICE_WINDOW_DAYS = 30;
 
@@ -104,7 +102,7 @@ public class ItemService {
     private final ItemMapper itemMapper;
     private final ItemImageMapper itemImageMapper;
     private final CategoryMapper categoryMapper;
-    private final UserMapper userMapper;
+    private final PublicationPolicyService publication;
     private final FileService fileService;
     private final SafeRedisHelper safeRedis;
     private final ObjectMapper objectMapper;
@@ -117,7 +115,7 @@ public class ItemService {
     public ItemService(ItemMapper itemMapper,
                        ItemImageMapper itemImageMapper,
                        CategoryMapper categoryMapper,
-                       UserMapper userMapper,
+                       PublicationPolicyService publication,
                        FileService fileService,
                        SafeRedisHelper safeRedis,
                        ObjectMapper objectMapper,
@@ -128,7 +126,7 @@ public class ItemService {
         this.itemMapper = itemMapper;
         this.itemImageMapper = itemImageMapper;
         this.categoryMapper = categoryMapper;
-        this.userMapper = userMapper;
+        this.publication = publication;
         this.fileService = fileService;
         this.safeRedis = safeRedis;
         this.objectMapper = objectMapper;
@@ -153,7 +151,7 @@ public class ItemService {
         List<ItemManifestRow> rows = manifest.getItems();
 
         // 顺序与手册 (a) 一致：先信用分，再件数
-        assertCreditEnough(me.getUserId());
+        publication.requireItemPublisher(me.getUserId());
         assertManifestSize(rows);
 
         // 幂等预检：必须在配额校验之前，否则重试会被自己上一轮落库的件数顶到 2003
@@ -196,6 +194,8 @@ public class ItemService {
                                 List<ItemManifestRow> rows,
                                 List<String> paths,
                                 String batchKey) {
+        // 暂存图片期间可能发生管理员处置或扣分。按账号串行复核，整批只锁一次。
+        publication.requireItemPublisher(me.getUserId());
         List<Long> itemIds = new ArrayList<>(rows.size());
         int cursor = 0;
         for (int index = 0; index < rows.size(); index++) {
@@ -525,14 +525,6 @@ public class ItemService {
             throw new BizException(ErrorCode.PARAM_ERROR, "batchKey 长度不能超过 36");
         }
         return key;
-    }
-
-    private void assertCreditEnough(Long userId) {
-        Integer credit = userMapper.selectCreditScoreById(userId);
-        if (credit == null || credit < MIN_CREDIT_SCORE) {
-            throw new BizException(ErrorCode.STATUS_NOT_ALLOWED,
-                    "诚信分低于 " + MIN_CREDIT_SCORE + " 分，暂不能发布闲置");
-        }
     }
 
     private static void assertSharedFields(ItemPublishRequest manifest) {

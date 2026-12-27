@@ -14,6 +14,7 @@ public interface UserMapper {
     User selectById(@Param("id") Long id);
     User selectByUsername(@Param("username") String username);
     User selectAuthStateById(@Param("id") Long id);
+    boolean hasPublishRestriction(@Param("userId") Long userId);
     boolean otherUserHasStudentNo(@Param("id") Long id, @Param("studentNo") String studentNo);
     int submitCampusAuth(@Param("id") Long id, @Param("studentNo") String studentNo,
                          @Param("campusEmail") String campusEmail);
@@ -26,7 +27,8 @@ public interface UserMapper {
     int updateById(User record);
 
     /**
-     * 只取最新信用分（B03 发布前置校验）。
+     * B03 读取已认证、启用中的学生信用分。事务内调用会锁定该账号至提交，
+     * 事务外的前置检查在语句结束后释放锁，不跨越图片上传。
      *
      * <p>会话里的 {@link com.csu.loop.vo.SessionUser} 刻意不含 creditScore，
      * 凡需要信用分一律回库查最新值，避免用旧会话快照放行。

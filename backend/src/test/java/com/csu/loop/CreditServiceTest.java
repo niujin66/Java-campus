@@ -25,7 +25,33 @@ class CreditServiceTest {
     private final CreditLogMapper logs = mock(CreditLogMapper.class);
     private final UserMapper users = mock(UserMapper.class);
     private final CreditModerationMapper moderation = mock(CreditModerationMapper.class);
-    private final CreditService credit = new CreditService(logs, users, moderation, mock(NotifyMapper.class));
+    private final NotifyMapper notifications = mock(NotifyMapper.class);
+    private final CreditService credit = new CreditService(logs, users, moderation, notifications);
+
+    @Test
+    void refundRestoresOriginalDeltaOnceAndNotifiesOnCrossingSixty() {
+        CreditLog original = new CreditLog();
+        original.setId(42L);
+        original.setUserId(6L);
+        original.setChangeValue(-10);
+        when(logs.insert(any())).thenReturn(1).thenThrow(new DuplicateKeyException("uk_credit_event"));
+        when(users.addCreditScore(6L, 10)).thenReturn(1);
+        when(moderation.currentCredit(6L)).thenReturn(60);
+
+        credit.refundAppeal(original);
+        credit.refundAppeal(original);
+
+        var events = ArgumentCaptor.forClass(CreditLog.class);
+        verify(logs, times(2)).insert(events.capture());
+        assertThat(events.getAllValues()).allSatisfy(event -> {
+            assertThat(event.getEventKey()).isEqualTo("appeal:42");
+            assertThat(event.getChangeValue()).isEqualTo(10);
+            assertThat(event.getRefId()).isEqualTo(42L);
+        });
+        verify(users).addCreditScore(6L, 10);
+        verify(notifications).insert(any());
+        assertThat(original.getChangeValue()).isEqualTo(-10);
+    }
 
     @Test
     void completionCreditsBothParticipantsAndSkipsAlreadyRecordedEvents() {

@@ -11,10 +11,7 @@ export interface CreditEntry {
   appealStatus: number | null
 }
 
-export const creditReasons: Record<string, string> = {
-  publish: '物品审核通过', finish: '完成流转', good_review: '收到好评', no_show: '爽约',
-  report_valid: '举报核实扣分', timeout: '超时', appeal_refund: '申诉退分',
-}
+export { creditReasons } from './credit'
 
 export const reportTypes: Record<string, string> = {
   MISLEADING: '描述不实', PROHIBITED: '违规物品', NO_SHOW: '恶意爽约',

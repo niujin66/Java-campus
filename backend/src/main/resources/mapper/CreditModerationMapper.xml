@@ -81,10 +81,6 @@
     <update id="disableStudent">
         UPDATE `user` SET status = 0 WHERE id = #{userId} AND role = 'student' AND status = 1
     </update>
-    <select id="hasPublishRestriction" resultType="boolean">
-        SELECT EXISTS(SELECT 1 FROM report WHERE handle_status = 1 AND report_type &lt;&gt; 'APPEAL'
-            AND ref_id = #{userId} AND LOCATE('[restrict_publish] ', handle_remark) = 1)
-    </select>
     <sql id="categoryColumns">id, category_name, parent_id, sort_no, is_show</sql>
     <select id="listCategories" resultType="com.csu.loop.entity.Category">
         SELECT <include refid="categoryColumns"/> FROM category ORDER BY sort_no, id
